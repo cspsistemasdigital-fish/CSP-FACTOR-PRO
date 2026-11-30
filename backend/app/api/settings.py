@@ -5,6 +5,7 @@ import json
 import mimetypes
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 from xml.sax.saxutils import escape as xml_escape
 
 from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
@@ -19,6 +20,7 @@ from ..services.backup import (
     get_backup_config,
     list_backups,
 )
+from ..services.settings import get_brand as get_legacy_brand
 from ..utils.files import delete_attachment, save_attachment
 from ..utils.responses import error, json_body
 from ..utils.security import auth_required
@@ -139,7 +141,7 @@ def update_company():
         "company_address": clean_text(payload.get("company_address"), 220) or "",
         "company_city": clean_text(payload.get("company_city"), 120) or "",
         "company_state": state or "",
-        "company_signature": clean_text(payload.get("company_signature"), 500) or DEFAULTS["company_signature"],
+        "company_signature": clean_text(payload.get("company_signature"), 500) or "",
         "app_name": app_name,
     }
 
@@ -155,14 +157,26 @@ def update_company():
 
 
 @bp.post("/company/logo")
+@bp.post("/logo")
 @auth_required(Role.ADMIN)
 def upload_logo():
     """Store the single branding image used by the UI and every export."""
-    saved = save_attachment(request.files.get("file"), current_app.config["UPLOAD_FOLDER"], IMAGE_EXTENSIONS)
+    try:
+        saved = save_attachment(
+            request.files.get("file") or request.files.get("logo"),
+            current_app.config["UPLOAD_FOLDER"],
+            IMAGE_EXTENSIONS,
+        )
+    except ValidationError as exc:
+        raise ValidationError({"logo": exc.errors.get("attachment", "Arquivo de logo inválido.")})
+
     before = get_company_settings()
     previous = before.get("brand_logo_path")
     _set_setting("brand_logo_path", saved["path"])
     _set_setting("brand_logo_name", saved["name"])
+    _set_setting("logo_path", saved["path"])
+    _set_setting("logo_name", saved["name"])
+    _set_setting("logo_version", uuid4().hex[:10])
     if previous and previous != saved["path"]:
         delete_attachment(current_app.config["UPLOAD_FOLDER"], previous)
     log_action(
@@ -173,10 +187,18 @@ def upload_logo():
         {"brand_logo_name": [before.get("brand_logo_name"), saved["name"]]},
     )
     db.session.commit()
-    return jsonify({"settings": get_company_settings(), "message": "Logotipo atualizado."}), 201
+    status = 200 if request.path.endswith("/logo") and not request.path.endswith("/company/logo") else 201
+    return jsonify(
+        {
+            "settings": get_company_settings(),
+            "brand": get_legacy_brand(),
+            "message": "Logotipo atualizado.",
+        }
+    ), status
 
 
 @bp.delete("/company/logo")
+@bp.delete("/logo")
 @auth_required(Role.ADMIN)
 def remove_logo():
     before = get_company_settings()
@@ -185,6 +207,9 @@ def remove_logo():
         delete_attachment(current_app.config["UPLOAD_FOLDER"], previous)
     _set_setting("brand_logo_path", "")
     _set_setting("brand_logo_name", "")
+    _set_setting("logo_path", "")
+    _set_setting("logo_name", "")
+    _set_setting("logo_version", "")
     log_action(
         AuditAction.UPDATE,
         "settings",
@@ -193,7 +218,13 @@ def remove_logo():
         {"brand_logo_name": [before.get("brand_logo_name"), ""]},
     )
     db.session.commit()
-    return jsonify({"settings": get_company_settings(), "message": "Logotipo removido."})
+    return jsonify(
+        {
+            "settings": get_company_settings(),
+            "brand": get_legacy_brand(),
+            "message": "Logotipo removido.",
+        }
+    )
 
 
 @bp.get("/brand")
@@ -210,6 +241,7 @@ def public_brand():
             "company_name": settings.get("company_name") or DEFAULTS["company_name"],
             "has_logo": has_logo,
             "logo_url": "/api/settings/brand/logo" if has_logo else None,
+            "brand": get_legacy_brand(),
         }
     )
 
@@ -281,8 +313,8 @@ def brand_manifest():
         "scope": "/",
         "display": "standalone",
         "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
-        "background_color": "#F4F7F6",
-        "theme_color": "#123D32",
+        "background_color": "#F5F1E8",
+        "theme_color": "#F5F1E8",
         "orientation": "any",
         "categories": ["finance", "business", "productivity"],
         "icons": icons,

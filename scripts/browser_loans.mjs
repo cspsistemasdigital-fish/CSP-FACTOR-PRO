@@ -26,7 +26,7 @@ const CHROME =
 const DEBUG_PORT = Number(process.env.SMOKE_CDP_PORT || 9500 + Math.floor(Math.random() * 400))
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
-const OUT = path.join(HERE, 'screenshots')
+const OUT = process.env.SMOKE_OUTPUT_DIR || path.join(HERE, 'screenshots')
 const PROFILE = path.join(os.tmpdir(), `factorpro-loans-${process.pid}`)
 
 const ADMIN_EMAIL = 'admin@factorpro.com.br'
@@ -34,6 +34,8 @@ const ADMIN_PASSWORD = 'Admin@12345'
 const NEW_PASSWORD = 'FpLoans@2026'
 const MARKER = 'EMPRESTIMO-UI-TESTE'
 const NOTES = `${MARKER} - verificacao funcional da interface`
+const QUICK_CLIENT_NAME = `${MARKER} Cliente rapido`
+const QUICK_CLIENT_DOCUMENT = '111.444.777-35'
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -111,6 +113,11 @@ async function cleanup(token) {
     if (response.status === 200) removed += 1
   }
   if (removed) console.log(`Limpeza inicial: ${removed} emprestimo(s) de teste removido(s).`)
+
+  const clients = await api(token, 'GET', `/clients?search=${encodeURIComponent(QUICK_CLIENT_NAME)}&per_page=100`)
+  for (const item of clients.data?.items || []) {
+    if (item.name === QUICK_CLIENT_NAME) await api(token, 'DELETE', `/clients/${item.id}`)
+  }
 }
 
 const caretsAudit = `(() => {
@@ -191,7 +198,7 @@ async function main() {
     await evaluate(cdp, `__setValue("#field-new_password", "${NEW_PASSWORD}")`)
     await evaluate(cdp, `__setValue("#field-confirm_password", "${NEW_PASSWORD}")`)
     await evaluate(cdp, '__click(\'button[type="submit"]\')')
-    await waitFor(cdp, "location.pathname === '/'", 'entrada no dashboard', 20000)
+    await waitFor(cdp, "location.pathname === '/dashboard'", 'entrada no dashboard', 20000)
     check('login e troca de senha concluidos', true)
 
     /* ------------------------------------------------ 1. lista e formulario */
@@ -200,6 +207,23 @@ async function main() {
     check('lista de emprestimos renderiza', /emprest/i.test(listText))
 
     await goto(cdp, '/emprestimos/novo', { ready: '!!document.querySelector("#loan-form")' })
+    const profitInputType = await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.type')
+    check('lucro inicia oculto no formulario', profitInputType === 'password', profitInputType)
+    await evaluate(cdp, '__click(".loan-profit-toggle")')
+    check(
+      'botao de lucro permite revelar o valor',
+      (await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.type')) === 'text',
+    )
+    await evaluate(cdp, '__click(".loan-profit-toggle")')
+    check(
+      'botao de lucro permite ocultar novamente',
+      (await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.type')) === 'password',
+    )
+    check(
+      'formulario oferece cadastro de cliente e geracao de promissoria',
+      /Cadastrar cliente/.test(await evaluate(cdp, 'document.body.innerText')) &&
+        /Gerar promissória/.test(await evaluate(cdp, 'document.body.innerText')),
+    )
     const carets = await evaluate(cdp, caretsAudit)
     check(
       'selects exibem uma unica seta',
@@ -207,15 +231,18 @@ async function main() {
       `${carets.total} select(s) - ${JSON.stringify(carets.bad.slice(0, 2))}`,
     )
 
-    await evaluate(cdp, '__click("#client-select-input")')
-    await waitFor(cdp, 'document.querySelectorAll(\'[role="option"]\').length > 0', 'opcoes de cliente')
-    await evaluate(cdp, '__click(\'[role="option"]\')')
-    await waitFor(cdp, '!!document.querySelector(".loan-limit-box")', 'limite do cliente')
-    check('formulario exibe o limite do cliente', true)
-
     await evaluate(cdp, '__setByLabel("Valor do empréstimo", "3000.00")')
     await evaluate(cdp, '__setByLabel("Valor recebido pelo cliente", "2700.00")')
-    await evaluate(cdp, '__setByLabel("Lucro de quem empresta", "300.00")')
+    await evaluate(cdp, '__click(".loan-profit-toggle")')
+    const calculatedProfit = await evaluate(
+      cdp,
+      '({ value: document.querySelector(".loan-profit-field input").value, readOnly: document.querySelector(".loan-profit-field input").readOnly })',
+    )
+    check(
+      'lucro e calculado ao revelar e fica somente leitura no novo emprestimo',
+      calculatedProfit.value.replace(/\D/g, '') === '30000' && calculatedProfit.readOnly,
+      JSON.stringify(calculatedProfit),
+    )
     await evaluate(cdp, `__setByLabel("Observações", "${NOTES}")`)
     await evaluate(cdp, '__setValue(\'.loan-installment-config input[type="number"]\', "3")')
     await waitFor(
@@ -228,6 +255,83 @@ async function main() {
       'document.querySelectorAll(".loan-installments-table tbody tr").length',
     )
     check('parcelas geradas a partir da quantidade informada', parcelRows === 3, `${parcelRows} parcelas`)
+
+    await evaluate(
+      cdp,
+      '[...document.querySelectorAll("button")].find((button) => button.textContent.includes("Cadastrar cliente"))?.click()',
+    )
+    await waitFor(cdp, "location.pathname === '/clientes/novo'", 'cadastro rapido de cliente')
+    await waitFor(cdp, '!!document.querySelector("#client-form")', 'formulario de novo cliente')
+    check(
+      'cadastro rapido oferece retorno ao emprestimo',
+      /Voltar para o empréstimo/.test(await evaluate(cdp, 'document.body.innerText')),
+    )
+    await evaluate(cdp, `__setValue("#field-name", "${QUICK_CLIENT_NAME}")`)
+    await evaluate(cdp, `__setByLabel("CPF / CNPJ", "${QUICK_CLIENT_DOCUMENT}")`)
+    await evaluate(cdp, '__setByLabel("Limite operacional", "5000.00")')
+    await evaluate(cdp, '__setByLabel("WhatsApp", "11988881001")')
+    await evaluate(cdp, '__click(\'button[form="client-form"]\')')
+    await waitFor(cdp, "location.pathname === '/emprestimos/novo'", 'retorno apos cadastrar cliente')
+    await waitFor(
+      cdp,
+      `document.querySelector("#client-select-input")?.value === "${QUICK_CLIENT_NAME}"`,
+      'novo cliente selecionado no emprestimo',
+    )
+    await waitFor(cdp, '!!document.querySelector(".loan-limit-box")', 'limite do novo cliente')
+    check(
+      'cadastro rapido retorna ao emprestimo com valores preservados',
+      (await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.value'))?.includes('300') &&
+        (await evaluate(cdp, 'document.querySelectorAll(".loan-installments-table tbody tr").length')) === 3,
+    )
+
+    await evaluate(
+      cdp,
+      '[...document.querySelectorAll("button")].find((button) => button.textContent.includes("Gerar promissória"))?.click()',
+    )
+    await waitFor(cdp, "location.pathname === '/emprestimos/promissoria'", 'minuta da promissoria')
+    await waitFor(cdp, '!!document.querySelector(".promissory-sheet")', 'minuta carregada')
+    const promissoryText = (await evaluate(cdp, 'document.body.innerText')).replace(/\s+/g, ' ')
+    const promissoryValid =
+      /NOTA PROMISSÓRIA/.test(promissoryText) &&
+      !/DOCUMENTO PARA CONFERÊNCIA|MINUTA|Este arquivo é uma minuta/i.test(promissoryText) &&
+      promissoryText.includes('Valor do empréstimo') &&
+      promissoryText.includes('Quantidade de parcelas') &&
+      promissoryText.includes('Data do empréstimo') &&
+      promissoryText.includes('R$ 3.000,00') &&
+      promissoryText.includes('3')
+    check('nota promissoria exibe titulo e dados sem textos extras', promissoryValid)
+    const metricColumns = await evaluate(
+      cdp,
+      'getComputedStyle(document.querySelector(".promissory-values")).gridTemplateColumns.split(" ").length',
+    )
+    check('valor, parcelas e data ocupam a mesma linha', metricColumns === 3, `${metricColumns} colunas`)
+    const printable = await cdp.send('Page.printToPDF', {
+      printBackground: true,
+      preferCSSPageSize: true,
+    })
+    const printedPages = (
+      Buffer.from(printable.data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g) || []
+    ).length
+    check('nota promissoria imprime em uma pagina', printedPages === 1, `${printedPages} pagina(s)`)
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'print' })
+    await screenshot(cdp, '44-nota-promissoria-print')
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'screen' })
+    await evaluate(
+      cdp,
+      '[...document.querySelectorAll("button")].find((button) => button.textContent.includes("Voltar ao formulário"))?.click()',
+    )
+    await waitFor(cdp, "location.pathname === '/emprestimos/novo'", 'retorno ao formulario do emprestimo')
+    await waitFor(cdp, '!!document.querySelector("#loan-form")', 'formulario preservado')
+    await waitFor(
+      cdp,
+      `document.querySelector("#client-select-input")?.value.includes("${QUICK_CLIENT_NAME}") && document.querySelector(".loan-profit-field input")?.value.includes("300")`,
+      'dados do formulario restaurados',
+    )
+    check(
+      'voltar da minuta preserva cliente e valores informados',
+      Boolean(await evaluate(cdp, 'document.querySelector("#client-select-input")?.value')) &&
+        (await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.value'))?.includes('300'),
+    )
     await screenshot(cdp, '40-fluxo-emprestimo-formulario')
 
     await evaluate(cdp, '__click(\'button[form="loan-form"]\')')
@@ -248,8 +352,30 @@ async function main() {
     check('codigo do emprestimo gerado automaticamente', /^EMP-\d+$/.test(loan?.code || ''), loan?.code)
     check('tres parcelas persistidas', (loan?.installments || []).length === 3,
       `${(loan?.installments || []).length} parcelas`)
-    check('relacao consumo-recebido-lucro nao e recalculada',
+    check('lucro salvo corresponde ao valor emprestado menos o recebido',
       Number(loan?.profit_amount) === 300 && Number(loan?.loan_amount) - Number(loan?.received_amount) === 300)
+    await goto(cdp, '/emprestimos', { ready: '!!document.querySelector("#loans-saved-data")' })
+    const loanListControl = 'button[aria-controls="loans-saved-data"]'
+    const loanListInitiallyHidden = await evaluate(
+      cdp,
+      'document.querySelector(\'button[aria-controls="loans-saved-data"]\')?.getAttribute("aria-expanded") === "false" && document.querySelector("#loans-saved-data")?.hidden',
+    )
+    check('lista de emprestimos inicia com os registros ocultos', loanListInitiallyHidden)
+    await evaluate(cdp, `__click('${loanListControl}')`)
+    await waitFor(
+      cdp,
+      'document.querySelector(\'button[aria-controls="loans-saved-data"]\')?.getAttribute("aria-expanded") === "true" && !document.querySelector("#loans-saved-data")?.hidden',
+      'exibir registros de emprestimos',
+    )
+    check('lista de emprestimos permite exibir os registros', true)
+    await evaluate(cdp, `__click('${loanListControl}')`)
+    await waitFor(
+      cdp,
+      'document.querySelector(\'button[aria-controls="loans-saved-data"]\')?.getAttribute("aria-expanded") === "false" && document.querySelector("#loans-saved-data")?.hidden',
+      'ocultar registros de emprestimos',
+    )
+    check('lista de emprestimos permite ocultar os registros', true)
+    await goto(cdp, `/emprestimos/${loanId}`, { ready: '!!document.querySelector(".detail-main")' })
     await screenshot(cdp, '41-fluxo-emprestimo-detalhe')
 
     /* --------------------------------------------- 2. exposicao e duplicata */
@@ -344,6 +470,16 @@ async function main() {
     check('emprestimo removido por exclusao logica',
       deleted.status === 200 && afterDelete.status === 404,
       `delete ${deleted.status} / get ${afterDelete.status}`)
+    const quickClientList = await api(
+      token,
+      'GET',
+      `/clients?search=${encodeURIComponent(QUICK_CLIENT_NAME)}&per_page=100`,
+    )
+    const quickClient = quickClientList.data?.items?.find((item) => item.name === QUICK_CLIENT_NAME)
+    const quickClientDeleted = quickClient
+      ? await api(token, 'DELETE', `/clients/${quickClient.id}`)
+      : { status: 404 }
+    check('cliente temporario do fluxo removido', quickClientDeleted.status === 200)
 
     check('sem erros de console', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' | '))
     const relevantFailures = failedRequests.filter((entry) => !/favicon/i.test(entry))

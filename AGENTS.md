@@ -4,13 +4,13 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Etapa 8 concluída** (exportação Excel em todas as listagens, backup diário configurável, atendente virtual por texto/voz, situação única no Relatório Geral e captura de várias fotos em cheques/boletos/recebimentos). Verificação: 141 pytest + 101 smoke + 37 fluxos + 23 fluxo de empréstimos.
+Última atualização: **Preparação do piloto PWA no Render + Neon**. Dockerfile multi-stage compila o frontend e serve-o pelo Flask no mesmo domínio; Render Blueprint executa migrações e seed no início. Frontend build OK, backend 162 testes; configuração gratuita documentada como piloto, com avisos de serviço em suspensão e arquivos temporários.
 
 ---
 
 ## 1. Visão geral
 
-Sistema profissional de gestão de factoring. As **oito etapas** do escopo estão concluídas.
+Sistema profissional de gestão de factoring. As **oito etapas** do escopo estão concluídas; a homepage, a Agenda compartilhada e os ajustes pós-Etapa 8 foram autorizados e adicionados como melhorias posteriores.
 
 | Etapa | Escopo                                                                                                                                                                     | Situação     |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
@@ -22,6 +22,15 @@ Sistema profissional de gestão de factoring. As **oito etapas** do escopo estã
 | **6** | **Empréstimos**: parcelas, exposição, relatório, duplicata, e-mail/WhatsApp e selects com seta única                                                                       | ✅ Concluída |
 | **7** | **Relatório Geral unificado** (cheques, boletos e empréstimos) e **identidade visual personalizável** (nome/ícone do app e logo real em todas as exportações)              | ✅ Concluída |
 | **8** | **Excel nas listagens**, **backup diário**, **atendente virtual** (texto/voz), **situação única** no Relatório Geral e **múltiplas fotos** em cheques/boletos/recebimentos | ✅ Concluída |
+
+### Atalho local de inicialização (Windows)
+
+- No terminal integrado do VS Code: `cd frontend; npm run abrir`.
+- O script `scripts/abrir-factorpro.ps1` inicia o Flask em segundo plano se necessário,
+  verifica `/api/health` e abre o app no navegador padrão em `http://127.0.0.1:5000`.
+- Esse endereço é local. Para compartilhar pelo WhatsApp com celulares/outros
+  computadores, é obrigatório usar um domínio público com HTTPS (ou uma rede/VPN
+  configurada para acesso externo); nunca compartilhar `localhost` como destino.
 
 > **Novas etapas ou módulos só começam com autorização explícita do usuário.**
 > Módulos ainda não construídos exibem uma página informativa honesta
@@ -42,9 +51,11 @@ Os únicos valores derivados são **comparações** usadas para alertas:
   (soma de `net_amount` de cheques/boletos com status `EM_ABERTO`/`DEVOLVIDO`
   **mais o saldo das parcelas de empréstimos em aberto**). É derivado, não armazenado.
   Ultrapassar o limite é **aviso**, não bloqueio.
-- **Empréstimos**: valor emprestado, recebido e lucro são informados e gravados
-  exatamente como digitados. Parcelas são uma **sugestão editável** de divisão do
-  principal — nunca há cálculo de juros, taxas ou encargos.
+- **Empréstimos**: valor emprestado e recebido são informados e gravados exatamente
+  como digitados. No formulário de novo empréstimo, o lucro é preenchido pela diferença
+  entre esses dois valores e exibido pelo controle de mostrar/ocultar; na edição, o
+  valor existente permanece editável. Parcelas são uma **sugestão editável** de divisão
+  do principal — nunca há cálculo de juros, taxas ou encargos.
 
 ---
 
@@ -62,6 +73,10 @@ Os únicos valores derivados são **comparações** usadas para alertas:
 ```
 FACTOR PRO/
 ├── AGENTS.md                  ← este arquivo (memória técnica)
+├── .dockerignore              ← exclui segredos, dados locais e dependências da imagem
+├── Dockerfile                 ← build do PWA + runtime Flask/Gunicorn
+├── render.yaml                ← Blueprint do serviço gratuito Render
+├── deploy/render-start.sh     ← migrações, seed idempotente e inicialização WSGI
 ├── README.md                  ← como instalar e rodar
 ├── PROGRESSO.md               ← memo de retomada das etapas concluídas (até Etapa 7; Etapa 8 neste arquivo)
 ├── .gitignore
@@ -73,24 +88,24 @@ FACTOR PRO/
 │   │   ├── cli.py             ← seed, seed-demo, reset-admin-password, create-db, backup
 │   │   ├── api/               ← blueprints REST
 │   │   │   ├── auth.py  users.py  clients.py  cheques.py  boletos.py
-│   │   │   ├── operations.py  receipts.py  reports.py  loans.py
+│   │   │   ├── operations.py  receipts.py  reports.py  loans.py  agenda.py
 │   │   │   ├── dashboard.py  settings.py  documents_utils.py  list_exports.py
-│   │   ├── models/            ← user, client, cheque, boleto, operation, receipt, loan, installment, document, document_attachment, audit, setting, reset_token, report_filter, base
+│   │   ├── models/            ← user, client, cheque, boleto, operation, receipt, loan, installment, agenda_event, document, document_attachment, audit, setting, reset_token, report_filter, base
 │   │   ├── services/          ← regras de negócio: clients, documents, operations, receipts, reports, report_filters, dashboard, audit, email, loans, loans_report, branding, backup, list_exports
 │   │   └── utils/             ← validators, responses, security (throttling), files
-│   ├── migrations/versions/   ← c9dc603b0320_initial_schema.py + 544a723c1e04_operations_and_receipts.py + 3746194c79fe_report_filters_per_user.py + 269e70536ab9_loans_and_installments.py + a7c4e1b9d2f3_document_attachments.py
-│   ├── tests/                 ← pytest (auth, clients, documents, operations, receipts, reports, report_filters, dashboard, users, production, loans, etapa7, backup, photos, list_exports)
+│   ├── migrations/versions/   ← migrações até a7c4e1b9d2f3_document_attachments.py + 1f4b8c2d9a30_shared_agenda_events.py + 2a9c6d1e4f80_link_loans_to_operations.py
+│   ├── tests/                 ← pytest (inclui agenda, auth, CLI, clientes, documentos, operações, relatórios, empréstimos, backup, fotos e exportações)
 │   ├── instance/              ← factorpro.db + uploads/ + backups/ (NÃO versionar)
 │   ├── requirements.txt  wsgi.py  .flaskenv  .env.example
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx            ← árvore de rotas + guardas (páginas com React.lazy)
-│   │   ├── main.jsx  styles/app.css  styles/emprestimos.css
+│   │   ├── main.jsx  styles/app.css  styles/emprestimos.css  styles/home.css  styles/agenda.css
 │   │   ├── api/               ← client.js (axios + refresh), index.js (endpoints)
 │   │   ├── context/           ← AuthContext, ThemeContext, ToastContext, BrandContext
 │   │   ├── hooks/             ← useDebouncedValue, useInstallPrompt
 │   │   ├── components/        ← layout/ (AssistantWidget), ui/ (ExportXlsxButton, ProtectedImage), form/, documents/ (PhotoCapture), Logo.jsx
-│   │   ├── pages/             ← auth/, clients/, cheques/, boletos/, operacoes/, recebimentos/, recibos/, relatorios/, emprestimos/, Dashboard, Settings (Backup diário), Admin
+│   │   ├── pages/             ← HomePage pública, Agenda, Dashboard, auth/, clients/, cheques/, boletos/, operacoes/, recebimentos/, recibos/, relatorios/, emprestimos/, Settings, Admin
 │   │   └── utils/format.js
 │   ├── public/                ← manifest.webmanifest, sw.js, favicon.svg, icons/
 │   ├── dist/                  ← build servido pelo Flask (single deployment)
@@ -167,7 +182,7 @@ Requer backend no ar em `http://127.0.0.1:5000`, Chrome em
 `C:\Program Files\Google\Chrome\Application\chrome.exe` e Node v22 (WebSocket global).
 
 ```powershell
-node scripts/browser_smoke.mjs   # 101/101 — telas, temas, responsivo, AA e seta única dos selects
+node scripts/browser_smoke.mjs   # 112/112 — telas, temas, responsivo, AA, homepage, agenda e menu
 node scripts/browser_flows.mjs   # 37/37 — CRUD real, divergência, auditoria, relatórios, filtros salvos e exportações
 node scripts/browser_loans.mjs   # 23/23 — empréstimos: parcelas, limite, duplicata, relatório e exportações
 ```
@@ -250,15 +265,16 @@ Todas as tabelas de domínio têm `TimestampMixin` (created/updated + `created_b
 | `clients`               | code (`CLI-0001`), name, person_type (PF/PJ), document (normalizado), contatos/endereço, registered_at, operational_limit, status (ATIVO/INATIVO)                                                                                                |
 | `cheques`               | code (`CHQ-00001`), number, bank, agency, account, identifier, client*id, issuer_document/name, nominal_amount, discount_amount, interest_amount, other_expenses, **net_amount**, applied_limit, issue/due/operation_date, status, attachment*\* |
 | `boletos`               | code (`BOL-00001`), identifier, barcode, bank, client*id, beneficiary_document/name, original_amount, discount_amount, other_expenses, **net_amount**, applied_limit, issue/due/operation_date, status, **operation_id**, attachment*\*          |
-| `operations`            | code (`OPR-00001`), client_id, operation_date, description, status (ABERTA/FECHADA), notes — totais **derivados** dos documentos vinculados                                                                                                      |
+| `operations`            | code (`OPR-00001`), client_id, operation_date, description, status (ABERTA/FECHADA), notes — cheques/boletos e empréstimos vinculados; totais derivados por grupo                                                                                                               |
 | `receipts`              | code (`REC-00001`), document*kind (CHEQUE/BOLETO), document_id, client_id, receipt_date, amount, notes, attachment*\* — baixa **manual** e auditada                                                                                              |
 | `document_attachments`  | document*kind (`CHEQUE`/`BOLETO`/`RECEIPT`), document_id, path, name, size, content_type — **várias fotos** por documento, com soft delete; coluna legada `attachment*\*` preservada                                                             |
-| `loans`                 | code (`EMP-00001`), client_id, loan_date, **loan_amount**, **received_amount**, **profit_amount** (informados), status (ABERTA/QUITADA/CANCELADA), notes, totais derivados; **soft delete**                                                      |
+| `loans`                 | code (`EMP-00001`), client_id, **operation_id** nullable, loan_date, **loan_amount**, **received_amount**, **profit_amount** (lucro calculado no formulário novo; gravado no registro), status (ABERTA/QUITADA/CANCELADA), notes, totais derivados; **soft delete** |
 | `installments`          | loan_id, number, due_date, **amount**, status (`DocumentStatus`), notes — parcelas **editáveis**; `EM_ABERTO`/`DEVOLVIDO` entram na exposição                                                                                                    |
 | `audit_logs`            | user_id/user_email, action, entity, entity_id, description, changes (JSON), ip_address, created_at                                                                                                                                               |
 | `settings`              | key/value (dados da empresa + branding: `app_name`, `brand_logo_path`, `brand_logo_name`; backup: `backup_enabled`, `backup_time`, `backup_retention_days`, `backup_include_uploads`, `backup_last_at`, `backup_last_error`)                     |
 | `password_reset_tokens` | user_id, token_hash, expires_at, used_at                                                                                                                                                                                                         |
 | `report_filters`        | user_id, name, filters (JSON canônico), timestamps + **soft delete** — preferência **pessoal** do usuário (máx. 20 ativos)                                                                                                                       |
+| `agenda_events`         | title, start_at, end_at, location, description, color + timestamps/auditoria e **soft delete** — compromissos **compartilhados** entre usuários                                                                                                  |
 
 ### Enums
 
@@ -287,21 +303,24 @@ STATUS_CHANGE, PASSWORD_CHANGE, PASSWORD_RESET, EXPORT`.
 Todas as rotas exigem `Authorization: Bearer <access_token>`, exceto as de auth.
 Respostas: `{item}` · `{items, meta:{page,per_page,total,pages}, totals}` ·
 `{message, errors:{campo:msg}}`. Erros: **422** validação, **401/403/404/429**.
-`GET /api/health` é público.
+`GET /api/health` é público. A homepage pública fica em `/`; login em `/login` e
+Dashboard autenticado em `/dashboard`.
 
 | Recurso           | Rotas                                                                                                                                                                                                                                                                                                                                         |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **auth**          | `POST /login` `POST /refresh` `POST /logout` `GET /me` `POST /change-password` `POST /forgot-password` `POST /reset-password`                                                                                                                                                                                                                 |
 | **users** (ADMIN) | `GET/POST /` `PUT /<id>` `POST /<id>/reset-password` `GET /audit-logs` (filtros: entity, action, user_id, search, date_from, date_to)                                                                                                                                                                                                         |
-| **clients**       | `GET /` (search, status, page, per_page) `GET /options` `GET /<id>` `GET /<id>/history` `POST /` `PUT /<id>` `DELETE /<id>` (ADMIN)                                                                                                                                                                                                           |
+| **clients**       | `GET /` (search, status, blocked, overdue, page, per_page) `GET /options` `GET /<id>` `GET /<id>/history` `POST /` `PUT /<id>` `PATCH /<id>/block` (ADMIN/OPERATOR, motivo obrigatório) `DELETE /<id>` (ADMIN)                                                                                                                                    |
 | **cheques**       | `GET /` `GET /banks` `GET /<id>` `POST /` `PUT /<id>` `PATCH /<id>/status` `DELETE /<id>` (ADMIN) + `POST/GET/DELETE /<id>/attachment` + `GET/POST /<id>/photos`, `GET/DELETE /<id>/photos/<attachment_id>` (upload/remoção: ADMIN/OPERATOR)                                                                                                  |
 | **boletos**       | idem cheques                                                                                                                                                                                                                                                                                                                                  |
-| **operations**    | `GET /` `GET /available-documents?client_id=` `GET /<id>` `POST /` `PUT /<id>` `PATCH /<id>/status` `DELETE /<id>` (ADMIN)                                                                                                                                                                                                                    |
+| **operations**    | `GET /` `GET /available-documents?client_id=` `GET /available-loans?client_id=` `GET /<id>` `POST /` `PUT /<id>` `PATCH /<id>/status` `DELETE /<id>` (ADMIN)                                                                                                                                                                                   |
 | **receipts**      | `GET /` `GET /open-documents` `GET /<id>` `GET /<id>/recibo` `POST /` `PUT /<id>` `DELETE /<id>` (estorno, ADMIN) + `POST/GET/DELETE /<id>/attachment` + `GET/POST /<id>/photos`, `GET/DELETE /<id>/photos/<attachment_id>` (upload/remoção: ADMIN/OPERATOR)                                                                                  |
 | **loans**         | `GET /` (search, status, client_id, date_from/to, sort, order) `GET /<id>` `GET /<id>/duplicata` `POST /` `PUT /<id>` `PATCH /<id>/status` `PATCH /<id>/installments/<id>/status` `DELETE /<id>` (ADMIN) · `GET /report/summary` `GET /report/export/pdf` `GET /report/export/xlsx` `GET /report/whatsapp?client_id=` `POST /report/email`    |
 | **reports**       | `GET /summary` `GET /whatsapp?client_id=` `GET /export/pdf` `GET /export/xlsx` (filtros: date_from, date_to, client_id, kind=CHEQUE\|BOLETO\|EMPRESTIMO, status, loan_status, overdue, search) · `GET /filters` `POST /filters` `DELETE /filters/<id>` (filtros salvos do próprio usuário)                                                    |
 | **list exports**  | `GET /export/<resource>/xlsx` · `GET /export/resources` — resource: `clients`, `cheques`, `boletos`, `operations`, `receipts`, `loans` (todos os autenticados) e `users`, `audit` (ADMIN); mesmos filtros da listagem, sem paginação                                                                                                          |
 | **dashboard**     | `GET /summary` (filtros: date_from, date_to, client_id)                                                                                                                                                                                                                                                                                       |
+| **alerts**        | `GET /alerts` (autenticado) — clientes inadimplentes, títulos e parcelas de empréstimo vencidos e total em atraso; apenas informativo                                                                                                                                                                                                           |
+| **agenda**        | `GET /?start=AAAA-MM-DD&end=AAAA-MM-DD` (todos os autenticados) · `POST /` e `PUT /<id>` (ADMIN/OPERATOR) · `DELETE /<id>` (ADMIN, exclusão lógica); todos os eventos são compartilhados e auditados                                                                                                                                          |
 | **settings**      | `GET /company` (todos) `PUT /company` (ADMIN) · `POST/DELETE /company/logo` (ADMIN) · **backup**: `GET /backup` (todos) `PUT /backup` `POST /backup/run` `GET /backup/<name>/download` `DELETE /backup/<name>` (ADMIN) · **público e somente leitura**: `GET /brand` `GET /brand/logo` `GET /brand/favicon` `GET /brand/manifest.webmanifest` |
 
 ### Convenções de payload
@@ -317,8 +336,9 @@ status, notes`.
 beneficiary_name, original_amount, discount_amount, other_expenses, net_amount,
 applied_limit, issue_date, due_date, operation_date, status, notes`.
 - Chaves de operação: `client_id, operation_date, description, status, notes,
-documents: [{kind: CHEQUE|BOLETO, id}]`. Só aceita documentos do **mesmo cliente**,
-  não excluídos, não cancelados e ainda sem outra operação.
+documents: [{kind: CHEQUE|BOLETO, id}], loan_ids: [id]`. Só aceita documentos e
+  empréstimos ativos do **mesmo cliente**, não excluídos, não cancelados e ainda sem
+  outra operação. Os totais de empréstimos são separados dos totais de títulos.
 - Chaves de recebimento: `document_kind, document_id, receipt_date, amount, notes`.
   A baixa é **manual**; o valor é gravado exatamente como informado (aviso se exceder
   o saldo). Ao atingir o líquido, o título vira `LIQUIDADO`; o estorno reverte.
@@ -355,6 +375,10 @@ search}}`; o servidor valida e **canonicaliza** (descarta chaves desconhecidas,
   `<img>`, favicon e manifest PWA não enviam Bearer — os dados completos da empresa
   continuam autenticados. O logo aparece em PDFs, XLSX, recibos e duplicatas; o nome
   exibido é o `app_name` personalizado (ou `company_name` quando não personalizado).
+- **Bloqueio manual de cliente**: `PATCH /clients/<id>/block` recebe `{blocked: bool,
+reason: string}`. O motivo é obrigatório ao bloquear e a alteração é auditada.
+  Clientes bloqueados não recebem novos cheques, boletos ou operações; recebimentos e
+  edição de lançamentos existentes continuam permitidos. O bloqueio nunca é automático.
 - **Excel das listagens**: `GET /api/export/<resource>/xlsx` aplica os mesmos filtros
   da tela (search, status, período etc.) e **ignora a paginação**. Cada recurso gera
   uma aba estilizada com o nome/logo da marca, cabeçalho verde `#123D32`, moeda em
@@ -405,6 +429,8 @@ search}}`; o servidor valida e **canonicaliza** (descarta chaves desconhecidas,
 | Salvar/remover **os próprios** filtros de relatório                                                |  ✅   |    ✅    |   ✅   |
 | Administração (usuários + auditoria)                                                               |  ✅   |    ❌    |   ❌   |
 | Configurações da empresa e **identidade visual** (nome/logo do app) — editar                       |  ✅   |    ❌    |   ❌   |
+| Criar/editar compromissos na Agenda compartilhada                                                  |  ✅   |    ✅    |   ❌   |
+| Excluir compromissos da Agenda (lógica + auditoria)                                                |  ✅   |    ❌    |   ❌   |
 
 ### Regras de proteção
 
@@ -422,8 +448,9 @@ search}}`; o servidor valida e **canonicaliza** (descarta chaves desconhecidas,
 ## 8. Frontend — convenções
 
 - **Identidade visual** (tokens em `styles/app.css`):
-  verde-escuro `#123D32`, verde `#16845B`, verde-claro `#DDF4E8`,
-  azul-petróleo `#173B57`, fundo claro `#F4F7F6`, fundo escuro `#101B1A`.
+  verde-escuro `#123D32`, verde `#16845B`, verde-claro `#E4F0E7`, latão `#A9813C`,
+  azul-petróleo `#173B57`, tema claro marfim `#F5F1E8`/superfície `#FFFDF8` e fundo
+  escuro `#101B1A`.
   Temas **claro/escuro** com preferência salva; sidebar recolhível; responsivo.
 - **Marca do usuário (white-label)**: `BrandContext` (`useBrand()`) carrega
   `GET /api/settings/brand` no boot e expõe `app_name`/`logo_url`/`refreshBrand()`.
@@ -431,6 +458,11 @@ search}}`; o servidor valida e **canonicaliza** (descarta chaves desconhecidas,
   favicon e o manifest PWA são dinâmicos. Em **Configurações** o ADMIN informa o nome
   do aplicativo e envia/remove o logotipo (prévia imediata). O mesmo arquivo de logo
   aparece em PDFs, XLSX, recibos e duplicatas — nunca um "FACTOR PRO" fixo.
+- **Alerta de inadimplência**: `GlobalAlerts` consulta `/api/alerts` ao abrir a área
+  autenticada, apresenta banner dispensável e um toast por sessão; o link filtra
+  clientes com títulos ou parcelas de empréstimo vencidos. Em `/clientes?overdue=1`,
+  WhatsApp abre texto revisável e e-mail abre rascunho; ambos exigem confirmação manual.
+  A decisão de bloquear segue manual, com motivo e auditoria.
 - **Contraste WCAG AA** garantido por tokens de texto dedicados: `--fp-green-text`,
   `--fp-petroleum-text`, `--fp-danger-text`, `--fp-warning-text` e `--tone-text`
   (por tom de card/toast). Manter ao adicionar novas cores de texto. Os avisos de
@@ -440,12 +472,23 @@ search}}`; o servidor valida e **canonicaliza** (descarta chaves desconhecidas,
   Ordenador por**. Novos selects devem seguir o mesmo padrão — uma única seta,
   alinhada como os demais campos. O smoke verifica essa checagem.
 - **Listas**: filtros e paginação nos **search params da URL** (compartilhável/voltar).
+  Os registros de Clientes, Cheques, Boletos, Empréstimos, Operações e Recebimentos
+  começam ocultos; o botão de olho acessível mostra/esconde tabela, cartões mobile e
+  paginação. O estado é local à página e não persiste ao sair dela.
+- **Homepage e navegação**: `/` é a homepage pública institucional, com CTA para
+  `/login`; a área autenticada inicia em `/dashboard`. No menu, Visão geral contém
+  Dashboard e Agenda; há atalho de tema claro/escuro na homepage e Cadastros segue
+  Clientes, Empréstimos, Cheques, Boletos.
+- **Agenda** (`/agenda`): eventos compartilhados, visualizações mês/semana/dia,
+  horário, local, descrição e cor; ADMIN/OPERATOR criam e editam, ADMIN exclui.
+  A tabela `agenda_events` usa exclusão lógica e auditoria; estilos em `styles/agenda.css`.
 - **Dashboard**: filtros em rascunho com botão **Aplicar** (presets aplicam na hora).
 - **Relatório Geral** (`/relatorios`): filtros em rascunho com **Aplicar**, presets de
   período, tipo (**Cheques, Boletos, Empréstimos** — `kind`) e **um único filtro
   “Situação”** (`COMBINED_STATUS_OPTIONS`) que combina situações de título e de
   empréstimo em `doc:<status>` / `loan:<status>`; a API continua recebendo `status` e
-  `loan_status` separados. 6 abas (Visão geral, Clientes e limites, Títulos,
+  `loan_status` separados. Ao abrir sem filtros explícitos, o período inicial é o mês
+  atual até hoje. 6 abas (Visão geral, Clientes e limites, Títulos,
   **Empréstimos**, Operações, Recebimentos), paginação local de 25 linhas, exportação
   por **blob autenticado** e modal de WhatsApp por cliente. A aba Empréstimos traz
   cards, gráfico/sumário por situação, tabela de empréstimos e de parcelas (clicáveis,
@@ -453,13 +496,26 @@ search}}`; o servidor valida e **canonicaliza** (descarta chaves desconhecidas,
   `/reports/filters`, até 20), disponíveis em qualquer dispositivo; o rótulo da área é
   “Filtros salvos na sua conta”. Tabelas usam `.report-table` dentro de `.fp-table-wrap`.
 - **Empréstimos** (`/emprestimos`): formulário com busca automática do cliente
-  (`ClientSelect`), valores informados (emprestado/recebido/lucro), parcelas geradas
-  como **sugestão editável** (quantidade, 1º vencimento e periodicidade) e aviso de
-  limite sem bloqueio. Estilos em `styles/emprestimos.css`. A **duplicata**
+  (`ClientSelect`), valores emprestado e recebido informados, lucro do novo empréstimo
+  calculado como emprestado menos recebido (oculto por padrão e somente leitura),
+  parcelas geradas como **sugestão editável** (quantidade, 1º vencimento e periodicidade),
+  atalho de cadastro rápido do cliente
+  com retorno preservando o formulário e aviso de limite sem bloqueio. A minuta de
+  promissória usa os dados informados e imprime em uma página A4, com título único,
+  dados principais na mesma linha, parcelas compactas e espaço de assinatura. A folha
+  não inclui cabeçalho, selo ou texto de minuta. Estilos em `styles/emprestimos.css`.
+  A **duplicata**
   (`/emprestimos/:id/duplicata`) é somente visão de impressão — não grava nada.
   O relatório (`/emprestimos/relatorio`) usa as mesmas convenções de filtros,
   gráficos ApexCharts, exportações por blob autenticado, WhatsApp (texto editável) e
   formulário de e-mail com os filtros atuais.
+- **Operações com empréstimos**: cada operação pode vincular documentos e empréstimos
+  ativos do mesmo cliente; cada empréstimo pertence a no máximo uma operação. Os
+  valores de empréstimos ficam em totais separados dos cheques/boletos. A migração
+  `2a9c6d1e4f80_link_loans_to_operations.py` cria o vínculo opcional em `loans`.
+- **Inadimplência e lembretes**: o filtro `overdue=1` considera títulos e parcelas de
+  empréstimos vencidos. O botão global direciona à lista filtrada; WhatsApp abre texto
+  revisável e e-mail abre rascunho, sempre com confirmação manual e sem envio automático.
 - **Code-splitting**: `App.jsx` carrega as páginas com `React.lazy` + `Suspense`
   (fallback `BootScreen`); layout, guardas e tema permanecem no bundle inicial.
   `vite.config.js` separa `react-vendor` e `charts-vendor` (ApexCharts só é baixado
@@ -500,25 +556,30 @@ capture="environment">` para tirar uma foto por vez em celular/tablet e acumula
 
 | Suíte                     | Comando                                               | Resultado atual                               |
 | ------------------------- | ----------------------------------------------------- | --------------------------------------------- |
-| Backend (pytest)          | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | **141 passed**                                |
-| Smoke UI + acessibilidade | `node scripts/browser_smoke.mjs`                      | **101/101**                                   |
+| Backend (pytest)          | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | **162 passed**                                |
+| Smoke UI + acessibilidade | `node scripts/browser_smoke.mjs`                      | **137/139** (2 falhas preexistentes fora do escopo) |
 | Fluxos funcionais UI      | `node scripts/browser_flows.mjs`                      | **37/37**                                     |
-| Fluxo de empréstimos UI   | `node scripts/browser_loans.mjs`                      | **23/23**                                     |
+| Fluxo de empréstimos UI   | `node scripts/browser_loans.mjs`                      | **37/37**                                     |
 | Verificação completa      | `node scripts/verify_all.mjs`                         | pytest → build → smoke → fluxos → empréstimos |
 
 O smoke cobre: todas as telas (claro/escuro/mobile), overflow horizontal, texto cortado,
 alvos de toque, contraste AA, tema persistente, 404, logout/login, sem erros de console,
 além das telas de operações, recebimentos, **Relatório Geral (6 abas, inclusive
-Empréstimos, e resumo derivado)**, **empréstimos (lista/formulário/detalhe/relatório) e
-a checagem de seta única dos selects**.
+Empréstimos, e resumo derivado)**, **empréstimos (lista/formulário/detalhe/relatório),
+a diferença automática do lucro oculto até revelação, alternância de tema, acesso ao
+cadastro rápido e minuta de promissória**,
+a alternância de dados salvos nas listagens, cartões de clientes revelados no celular,
+a checagem de seta única dos selects, a homepage pública e a Agenda (mês/semana/dia).
 Os fluxos cobrem: login + troca obrigatória, cadastro/edição de cliente, CPF/CNPJ
 duplicado (422), cheque com divergência, boleto coerente, exclusão bloqueada, mudança de
 status, exclusão lógica, **auditoria conferida via API**, relatório consolidado,
 exportações PDF/planilha, registro `EXPORT` na auditoria, **filtro de relatório salvo**
 (criação, listagem na interface, aplicação e remoção).
-O fluxo de empréstimos cobre: parcelas geradas/editáveis, exposição e aviso de limite,
-duplicata para impressão, relatório com gráficos/cards e exportações PDF/XLSX — com
-limpeza automática do empréstimo `EMPRESTIMO-UI-TESTE` e restauração do administrador.
+O fluxo de empréstimos cobre: parcelas geradas/editáveis, cadastro rápido e retorno ao
+formulário, lucro oculto, preservação do rascunho, minuta de promissória com impressão
+PDF comprovada em uma página A4, exposição e aviso de limite, duplicata para impressão,
+relatório com gráficos/cards e exportações PDF/XLSX — com limpeza automática dos dados
+marcados `EMPRESTIMO-UI-TESTE`.
 Os testes de backend incluem e-mail de recuperação (conteúdo, envio, falha de SMTP),
 throttling com Redis (janela deslizante, fallback), exigência de `MAIL_SERVER` em
 produção, CRUD/limite/isolamento dos filtros salvos por usuário, o módulo de
@@ -540,7 +601,9 @@ DOM/estilo computado; os screenshots ficam para conferência humana.
 
 ## 10. Estado atual, pendências e próximos passos
 
-**Todas as oito etapas planejadas estão entregues e verificadas.** O sistema roda em
+**Todas as oito etapas planejadas estão entregues e verificadas.** A homepage pública,
+a Agenda compartilhada e a reorganização de navegação também foram entregues por
+solicitação explícita. O sistema roda em
 desenvolvimento em `http://127.0.0.1:5000` (Flask servindo o build do SPA) e está pronto
 para uso; a lista abaixo registra o que foi entregue em cada etapa.
 
@@ -730,8 +793,44 @@ para uso; a lista abaixo registra o que foi entregue em cada etapa.
   → build OK, smoke **101/101**, fluxos **37/37**, fluxo de empréstimos **23/23**.
   A migração `a7c4e1b9d2f3` foi aplicada no banco de desenvolvimento.
 
+### Entregue na varredura de integração ✅
+
+- **Identidade e PWA**: nome e logotipo configuráveis, favicon/manifest dinâmicos,
+  metadados atualizados sem recarregar e compatibilidade de rotas antigas de logo.
+- **Tema executivo**: fundo claro quente em marfim, superfícies claras e acento latão,
+  mantendo tema escuro, tokens de contraste e responsividade.
+- **Inadimplência**: alerta global no início da sessão, filtro de clientes bloqueados e
+  bloqueio/desbloqueio manual com motivo obrigatório e registro de auditoria. Nenhuma
+  decisão de bloqueio é tomada automaticamente.
+- **Integração**: atualização das etapas 6–8 do GitHub conciliada com as alterações
+  locais de branding, alertas, acessibilidade e identidade visual.
+
+### Ajustes pós-Etapa 8 ✅
+
+- **Operações** agora permite selecionar empréstimos disponíveis do cliente, exibir
+  vínculos no detalhe e manter os totais de empréstimos separados dos títulos. Nova
+  migração `2a9c6d1e4f80_link_loans_to_operations.py`, aplicada no banco local após
+  criar backup SQLite.
+- **Inadimplência** inclui parcelas vencidas de empréstimos; o atalho “Ver clientes”
+  aplica o filtro de atraso e os lembretes abrem mensagem de WhatsApp ou rascunho de
+  e-mail para revisão e confirmação manual.
+- **Relatório Geral** inicia com o primeiro dia do mês atual até hoje. A homepage
+  oferece alternância claro/escuro respeitando a preferência persistida do usuário.
+- **Formulário de empréstimo** oculta o lucro por padrão, oferece cadastro contextual
+  de cliente com retorno e preservação do rascunho, além de uma promissória para impressão
+  em página única, sem textos complementares de minuta ou conferência.
+- **Validação desta entrega**: 162 testes backend, build, smoke 119/119, fluxos 37/37 e
+  empréstimos 33/33, estes três últimos executados contra base descartável isolada.
+
 ### Pendências conhecidas / observações
 
+- **Hospedagem de piloto**: `Dockerfile`, `render.yaml` e `deploy/render-start.sh`
+  publicam o PWA e a API Flask no mesmo domínio Render e usam PostgreSQL externo
+  (Neon). A configuração free é apenas para demonstração: o serviço pode dormir e
+  acordar lentamente; o filesystem do Render é efêmero, então fotos/logo/backups não
+  são duráveis. SMTP deve usar porta 2525 porque as portas 25/465/587 são bloqueadas
+  no Render. Não inserir dados reais de clientes até migrar para infraestrutura
+  persistente, com backups e armazenamento durável dos anexos.
 - O envio real de e-mail **não foi testado contra um provedor SMTP externo** (sem
   credenciais no ambiente); a construção da mensagem, o caminho de envio e a tolerância
   a falhas estão cobertos por testes.
@@ -755,8 +854,9 @@ cspsistemasdigital-fish`).
 - A implantação em PostgreSQL/Alembic foi validada apenas no SQLite de desenvolvimento;
   rodar `flask db upgrade` no banco de produção antes do primeiro acesso
   (inclui `269e70536ab9_loans_and_installments.py` e
-  `a7c4e1b9d2f3_document_attachments.py`). A Etapa 7 não criou migração: `app_name` e
-  logo são chaves da tabela `settings` já existente.
+  `a7c4e1b9d2f3_document_attachments.py`, `1f4b8c2d9a30_shared_agenda_events.py` e
+  `2a9c6d1e4f80_link_loans_to_operations.py`). A Etapa 7 não criou migração: `app_name`
+  e logo são chaves da tabela `settings` já existente.
 - Branding: o logo enviado vira favicon e ícone “any” do manifest; os ícones fixos
   `192/512` e `maskable` permanecem os do tema para garantir a instalação do PWA.
   Não há auditoria dedicada para troca de logo (o upload/remoção registra `UPDATE` em
@@ -771,9 +871,8 @@ cspsistemasdigital-fish`).
 - Múltiplas fotos: a captura real pela câmera (`capture="environment"`) depende do
   dispositivo e não é exercitada pelos testes; o upload sequencial, a galeria protegida,
   o isolamento por documento e o soft delete são cobertos por `tests/test_photos.py`.
-- Excel das listagens: a suíte de interface permanece com 101/101 porque não foram
-  adicionadas novas checagens de DOM; as rotas, permissões e o conteúdo do XLSX são
-  validados por `tests/test_list_exports.py`.
+- Excel das listagens: as rotas, permissões e o conteúdo do XLSX são validados por
+  `tests/test_list_exports.py`; o smoke atual também cobre a homepage e os controles da Agenda.
 
 ### Próximos passos recomendados (melhorias futuras, mediante autorização)
 

@@ -14,6 +14,17 @@ export const dashboardApi = {
   summary: (params) => api.get('/dashboard/summary', { params }),
 }
 
+export const agendaApi = {
+  list: (params) => api.get('/agenda', { params }),
+  create: (payload) => api.post('/agenda', payload),
+  update: (id, payload) => api.put(`/agenda/${id}`, payload),
+  remove: (id) => api.delete(`/agenda/${id}`),
+}
+
+export const alertsApi = {
+  list: () => api.get('/alerts'),
+}
+
 export const clientsApi = {
   list: (params) => api.get('/clients', { params }),
   options: (search, onlyActive = true) =>
@@ -22,6 +33,7 @@ export const clientsApi = {
   history: (id) => api.get(`/clients/${id}/history`),
   create: (payload) => api.post('/clients', payload),
   update: (id, payload) => api.put(`/clients/${id}`, payload),
+  setBlocked: (id, blocked, reason) => api.patch(`/clients/${id}/block`, { blocked, reason }),
   remove: (id) => api.delete(`/clients/${id}`),
 }
 
@@ -62,6 +74,7 @@ export const boletosApi = documentApi('/boletos')
 export const operationsApi = {
   list: (params) => api.get('/operations', { params }),
   availableDocuments: (params) => api.get('/operations/available-documents', { params }),
+  availableLoans: (params) => api.get('/operations/available-loans', { params }),
   get: (id) => api.get(`/operations/${id}`),
   create: (payload) => api.post('/operations', payload),
   update: (id, payload) => api.put(`/operations/${id}`, payload),

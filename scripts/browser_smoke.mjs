@@ -18,7 +18,7 @@ const CHROME =
 const DEBUG_PORT = Number(process.env.SMOKE_CDP_PORT || 9300 + Math.floor(Math.random() * 500))
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
-const OUT = path.join(HERE, 'screenshots')
+const OUT = process.env.SMOKE_OUTPUT_DIR || path.join(HERE, 'screenshots')
 const PROFILE = path.join(os.tmpdir(), `factorpro-smoke-${process.pid}`)
 
 const ADMIN_EMAIL = 'admin@factorpro.com.br'
@@ -37,6 +37,55 @@ function check(label, ok, detail = '') {
 }
 
 const goto = (cdp, route, options) => gotoRoute(cdp, BASE, route, options)
+
+async function verifySavedDataVisibility(cdp, label, id) {
+  const selector = `button[aria-controls="${id}"]`
+  await waitFor(
+    cdp,
+    `!!document.querySelector(${JSON.stringify(selector)}) || !!document.querySelector(".fp-empty")`,
+    `${label}: lista carregada`,
+  )
+  const controlExists = await evaluate(cdp, `!!document.querySelector(${JSON.stringify(selector)})`)
+  if (!controlExists) {
+    const emptyState = await evaluate(cdp, '!!document.querySelector(".fp-empty")')
+    check(`${label} sem registros exibe o estado vazio`, emptyState)
+    return
+  }
+
+  const initial = await evaluate(
+    cdp,
+    `(() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      const content = document.getElementById(${JSON.stringify(id)});
+      return Boolean(button && content && button.getAttribute('aria-expanded') === 'false' && content.hidden);
+    })()`,
+  )
+  check(`${label} inicia com os dados salvos ocultos`, initial)
+
+  await evaluate(cdp, `__click(${JSON.stringify(selector)})`)
+  await waitFor(
+    cdp,
+    `document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded') === 'true' &&
+      !document.getElementById(${JSON.stringify(id)})?.hidden`,
+    `${label}: exibir dados salvos`,
+  )
+  check(`${label} permite exibir os dados salvos`, true)
+
+  await evaluate(cdp, `__click(${JSON.stringify(selector)})`)
+  await waitFor(
+    cdp,
+    `document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded') === 'false' &&
+      document.getElementById(${JSON.stringify(id)})?.hidden`,
+    `${label}: ocultar dados salvos`,
+  )
+  check(`${label} permite ocultar novamente os dados salvos`, true)
+  await evaluate(cdp, `__click(${JSON.stringify(selector)})`)
+  await waitFor(
+    cdp,
+    `document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded') === 'true'`,
+    `${label}: reexibir dados salvos`,
+  )
+}
 
 const AUDIT_JS = `(() => {
   function parseColor(value) {
@@ -339,6 +388,27 @@ async function main() {
     await waitFor(cdp, "document.readyState === 'complete'", 'primeiro load')
     await sleep(900)
     await evaluate(cdp, PAGE_HELPERS)
+    await waitFor(cdp, '!!document.querySelector(".home-page")', 'homepage pública')
+    check(
+      'homepage apresenta chamada para login',
+      /Mais clareza/.test(await evaluate(cdp, 'document.body.innerText')) &&
+        (await evaluate(cdp, 'document.querySelector(".home-nav-cta")?.getAttribute("href")')) === '/login',
+    )
+    const initialHomeTheme = await evaluate(cdp, 'document.documentElement.getAttribute("data-theme")')
+    await evaluate(cdp, '__click(".home-theme-toggle")')
+    await waitFor(
+      cdp,
+      `document.documentElement.getAttribute("data-theme") !== ${JSON.stringify(initialHomeTheme)}`,
+      'alternância do tema na homepage',
+    )
+    check('homepage alterna entre os temas claro e escuro', true)
+    await evaluate(cdp, '__click(".home-theme-toggle")')
+    await waitFor(
+      cdp,
+      `document.documentElement.getAttribute("data-theme") === ${JSON.stringify(initialHomeTheme)}`,
+      'restauração do tema inicial',
+    )
+    await audit(cdp, 'homepage')
 
     /* ---------------------------------------------------------------- login */
     await goto(cdp, '/login', { authenticated: false, ready: '!!document.querySelector("#field-email")' })
@@ -358,7 +428,7 @@ async function main() {
     await evaluate(cdp, '__setValue("#field-new_password", "FpSmoke@2026")')
     await evaluate(cdp, '__setValue("#field-confirm_password", "FpSmoke@2026")')
     await evaluate(cdp, '__click(\'button[type="submit"]\')')
-    await waitFor(cdp, "location.pathname === '/'", 'entrada no dashboard', 20000)
+    await waitFor(cdp, "location.pathname === '/dashboard'", 'entrada no dashboard', 20000)
     await waitFor(cdp, "document.querySelectorAll('.stat-grid > *').length >= 4", 'cards do dashboard', 20000)
     await sleep(900)
     check('dashboard mostra o nome do usuario', /Administrador/.test(await evaluate(cdp, 'document.querySelector(".topbar").innerText')))
@@ -376,16 +446,42 @@ async function main() {
     await shot(cdp, '04-dashboard-escuro')
     await audit(cdp, 'dashboard-escuro')
 
-    await goto(cdp, '/', { ready: "document.querySelectorAll('.stat-grid > *').length >= 4" })
+    await goto(cdp, '/dashboard', { ready: "document.querySelectorAll('.stat-grid > *').length >= 4" })
     check(
       'preferencia de tema persiste apos recarregar',
       (await evaluate(cdp, 'document.documentElement.getAttribute("data-theme")')) === 'dark',
     )
 
+    const cadastroOrder = await evaluate(
+      cdp,
+      'Array.from(document.querySelectorAll(".side-section")[1].querySelectorAll(".side-label")).map((item) => item.innerText)',
+    )
+    check(
+      'menu de cadastros segue a ordem solicitada',
+      JSON.stringify(cadastroOrder) === JSON.stringify(['Clientes', 'Empréstimos', 'Cheques', 'Boletos']),
+    )
+    await goto(cdp, '/agenda', { ready: '!!document.querySelector(".agenda-calendar")' })
+    check(
+      'agenda oferece visoes mensal, semanal e diaria',
+      await evaluate(cdp, 'document.querySelectorAll(".agenda-view-switch button").length') === 3,
+    )
+    await evaluate(cdp, '__click(\'.agenda-view-switch button:nth-child(2)\')')
+    check('agenda renderiza semana com sete dias', await evaluate(cdp, 'document.querySelectorAll(".agenda-calendar .agenda-day").length') === 7)
+    await evaluate(cdp, '__click(\'.agenda-view-switch button:nth-child(3)\')')
+    check('agenda renderiza visao diaria', await evaluate(cdp, 'document.querySelectorAll(".agenda-calendar .agenda-day").length') === 1)
+    await evaluate(cdp, '__click(\'.agenda-view-switch button:nth-child(1)\')')
+    check('agenda renderiza grade mensal', await evaluate(cdp, 'document.querySelectorAll(".agenda-calendar .agenda-day").length') === 42)
+    await audit(cdp, 'agenda')
+    await evaluate(cdp, '__click(".page-head-actions .btn")')
+    await waitFor(cdp, '!!document.querySelector(".agenda-modal")', 'formulário de compromisso')
+    check('agenda permite iniciar novo compromisso', await evaluate(cdp, '!!document.querySelector(".agenda-modal input[placeholder]")'))
+    await evaluate(cdp, '__click(".agenda-modal-head .agenda-icon-button")')
+
     /* --------------------------------------------------------------- listas */
     await goto(cdp, '/clientes', {
-      ready: "document.querySelectorAll('tbody tr').length > 0",
+      ready: '!!document.querySelector("#clients-saved-data")',
     })
+    await verifySavedDataVisibility(cdp, 'clientes', 'clients-saved-data')
     const clientRows = await evaluate(cdp, "document.querySelectorAll('tbody tr').length")
     check('lista de clientes renderiza linhas', clientRows >= 3, `${clientRows} linhas`)
     await shot(cdp, '05-clientes-escuro')
@@ -413,7 +509,8 @@ async function main() {
     await shot(cdp, '08-cliente-novo')
     await audit(cdp, 'cliente-novo')
 
-    await goto(cdp, '/cheques', { ready: "document.querySelectorAll('tbody tr').length > 0" })
+    await goto(cdp, '/cheques', { ready: '!!document.querySelector("#cheques-saved-data")' })
+    await verifySavedDataVisibility(cdp, 'cheques', 'cheques-saved-data')
     await shot(cdp, '09-cheques')
     await goto(cdp, `/cheques/${chequeId}`, { ready: '!!document.querySelector(".detail-main")' })
     check(
@@ -431,7 +528,8 @@ async function main() {
     await shotFull(cdp, '12b-cheque-novo-full')
     await audit(cdp, 'cheque-novo')
 
-    await goto(cdp, '/boletos', { ready: "document.querySelectorAll('tbody tr').length > 0" })
+    await goto(cdp, '/boletos', { ready: '!!document.querySelector("#boletos-saved-data")' })
+    await verifySavedDataVisibility(cdp, 'boletos', 'boletos-saved-data')
     await shot(cdp, '13-boletos')
     await goto(cdp, `/boletos/${boletoId}`, { ready: '!!document.querySelector(".detail-main")' })
     await shot(cdp, '14-boleto-detalhe')
@@ -441,6 +539,7 @@ async function main() {
 
     /* ------------------------------------------- modulos das etapas 2 e 3 */
     await goto(cdp, '/operacoes', { ready: '!!document.querySelector(".filter-bar")' })
+    await verifySavedDataVisibility(cdp, 'operações', 'operations-saved-data')
     check(
       'operacoes exibe a tela implementada',
       /operações/i.test(await evaluate(cdp, 'document.querySelector(".page").innerText')),
@@ -448,8 +547,14 @@ async function main() {
     await shot(cdp, '16-operacoes')
     await shotFull(cdp, '16b-operacoes-full')
     await audit(cdp, 'operacoes')
+    await goto(cdp, '/operacoes/novo', { ready: '!!document.querySelector("#operacao-form")' })
+    check(
+      'formulario de operacoes permite incluir emprestimos',
+      /Empréstimos vinculados/.test(await evaluate(cdp, 'document.body.innerText')),
+    )
 
     await goto(cdp, '/recebimentos', { ready: '!!document.querySelector(".filter-bar")' })
+    await verifySavedDataVisibility(cdp, 'recebimentos', 'receipts-saved-data')
     check(
       'recebimentos exibe a tela implementada',
       /recebimentos/i.test(await evaluate(cdp, 'document.querySelector(".page").innerText')),
@@ -465,6 +570,21 @@ async function main() {
     check(
       'relatorios mostra resumo derivado',
       /títulos no período/i.test(await evaluate(cdp, 'document.querySelector(".page").innerText')),
+    )
+    const reportRange = await evaluate(cdp, `(() => {
+      const inputs = [...document.querySelectorAll('.filter-date input[type="date"]')];
+      return inputs.map((input) => input.value);
+    })()`)
+    const currentMonth = await evaluate(cdp, `(() => {
+      const now = new Date();
+      return \`\${now.getFullYear()}-\${String(now.getMonth() + 1).padStart(2, '0')}\`;
+    })()`)
+    check(
+      'relatorio geral abre filtrado pelo mes atual',
+      reportRange.length === 2 &&
+        reportRange[0] === `${currentMonth}-01` &&
+        reportRange[1].startsWith(`${currentMonth}-`),
+      reportRange.join(' a '),
     )
     await shot(cdp, '18-relatorios')
     await shotFull(cdp, '18b-relatorios-full')
@@ -488,6 +608,7 @@ async function main() {
     )
 
     await goto(cdp, '/emprestimos', { ready: '!!document.querySelector(".stats-strip")' })
+    await verifySavedDataVisibility(cdp, 'empréstimos', 'loans-saved-data')
     check(
       'emprestimos exibe a tela implementada',
       /emprest/i.test(await evaluate(cdp, 'document.querySelector(".page").innerText')),
@@ -496,6 +617,23 @@ async function main() {
     await audit(cdp, 'emprestimos')
 
     await goto(cdp, '/emprestimos/novo', { ready: '!!document.querySelector("#loan-form")' })
+    const profitInputType = await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.type')
+    check('lucro do emprestimo inicia oculto', profitInputType === 'password', profitInputType)
+    await evaluate(cdp, '__click(".loan-profit-toggle")')
+    check(
+      'botao de lucro alterna mostrar e ocultar',
+      (await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.type')) === 'text',
+    )
+    await evaluate(cdp, '__click(".loan-profit-toggle")')
+    check(
+      'lucro volta a ficar oculto apos alternar',
+      (await evaluate(cdp, 'document.querySelector(".loan-profit-field input")?.type')) === 'password',
+    )
+    check(
+      'formulario oferece cadastro de cliente e minuta',
+      /Cadastrar cliente/.test(await evaluate(cdp, 'document.body.innerText')) &&
+        /Gerar promissória/.test(await evaluate(cdp, 'document.body.innerText')),
+    )
     await shot(cdp, '18d-emprestimo-novo')
     await audit(cdp, 'emprestimo-novo')
 
@@ -552,7 +690,7 @@ async function main() {
       mobile: true,
     })
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
-    await goto(cdp, '/', { ready: "document.querySelectorAll('.stat-grid > *').length >= 4" })
+    await goto(cdp, '/dashboard', { ready: "document.querySelectorAll('.stat-grid > *').length >= 4" })
     check(
       'menu mobile recolhido por padrao',
       !(await evaluate(cdp, '!!document.querySelector(".sidebar.mobile-open")')),
@@ -566,7 +704,15 @@ async function main() {
     await audit(cdp, 'mobile-menu')
     await evaluate(cdp, '__click(".sidebar-backdrop")')
     await sleep(500)
-    await goto(cdp, '/clientes', { ready: "document.querySelectorAll('tbody tr').length > 0" })
+    await goto(cdp, '/clientes', { ready: '!!document.querySelector("#clients-saved-data")' })
+    await verifySavedDataVisibility(cdp, 'clientes no celular', 'clients-saved-data')
+    check(
+      'cartões de clientes aparecem ao revelar dados no celular',
+      await evaluate(
+        cdp,
+        'getComputedStyle(document.querySelector("#clients-saved-data .d-lg-none")).display !== "none"',
+      ),
+    )
     await shot(cdp, '24-mobile-clientes')
     await audit(cdp, 'mobile-clientes')
     await goto(cdp, '/cheques/novo', { ready: '!!document.querySelector("#cheque-form")' })
@@ -582,7 +728,7 @@ async function main() {
       mobile: false,
     })
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
-    await goto(cdp, '/', { ready: "document.querySelectorAll('.stat-grid > *').length >= 4" })
+    await goto(cdp, '/dashboard', { ready: "document.querySelectorAll('.stat-grid > *').length >= 4" })
     await evaluate(cdp, '__click(".user-trigger")')
     await waitFor(cdp, '!!document.querySelector(".user-menu")', 'menu do usuario')
     await evaluate(cdp, '__click(\'.user-menu-item.danger\')')
