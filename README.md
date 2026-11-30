@@ -81,6 +81,33 @@ npm run build
 - **Administrador:** `admin@factorpro.com.br` / `Admin@12345`
 - No primeiro acesso o sistema **exige a troca da senha** (comportamento intencional).
 
+### Abrir no navegador externo para conferir alterações
+
+Sempre que fizer uma mudança e quiser vê-la no navegador externo, execute **na raiz
+do repositório**:
+
+```powershell
+.\abrir-app.ps1
+```
+
+O script `abrir-app.ps1`:
+
+1. roda `npm run build` (o Flask serve o SPA a partir de `frontend/dist`);
+2. encerra a API antiga e inicia o Flask com `--no-reload` (para carregar mudanças
+   no backend também);
+3. espera `/api/health` responder e abre o **Chrome** em
+   <http://127.0.0.1:5000>.
+
+Se o PowerShell bloquear a execução de scripts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\abrir-app.ps1
+```
+
+Opções úteis: `.\abrir-app.ps1 -SemBuild` (pula o build) e
+`.\abrir-app.ps1 -ManterServidor` (mantém uma API já em execução). Os logs ficam em
+`backend/instance/flask-browser.log` e `flask-browser.err.log`.
+
 ---
 
 ## Empréstimos (Etapa 6)

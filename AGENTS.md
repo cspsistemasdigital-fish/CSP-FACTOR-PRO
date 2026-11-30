@@ -145,6 +145,22 @@ npm run build    # gera dist/ servido pelo Flask
 npm run verify   # pytest + build + smoke + fluxos + empréstimos (backend no ar)
 ```
 
+### Abrir no navegador externo (uso diário)
+
+Na raiz do repositório, **sempre que quiser conferir alterações**:
+
+```powershell
+.\abrir-app.ps1
+# se o PowerShell bloquear:
+powershell -ExecutionPolicy Bypass -File .\abrir-app.ps1
+```
+
+O script `abrir-app.ps1` recompila o SPA (`npm run build`), reinicia o Flask com
+`--no-reload` (encerrando o processo anterior da porta 5000), espera
+`GET /api/health` e abre o Chrome em `http://127.0.0.1:5000`. Opções:
+`-SemBuild` e `-ManterServidor`. Logs: `backend/instance/flask-browser.log` e
+`flask-browser.err.log`. Documentado também no `README.md`.
+
 ### Verificação de interface (headless Chrome via CDP)
 
 Requer backend no ar em `http://127.0.0.1:5000`, Chrome em
