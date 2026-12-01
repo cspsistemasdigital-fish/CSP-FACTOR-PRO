@@ -45,6 +45,29 @@ def register_cli(app):
             db.session.commit()
             created = True
 
+        master_email = app.config["MASTER_ADMIN_EMAIL"].strip().lower()
+        master_admin = User.query.filter(db.func.lower(User.email) == master_email).first()
+        master_created = False
+        if not master_admin:
+            master_admin = User(
+                name=app.config["MASTER_ADMIN_NAME"],
+                email=master_email,
+                role=Role.ADMIN,
+                is_active=True,
+                must_change_password=False,
+            )
+            master_admin.set_password(app.config["MASTER_ADMIN_PASSWORD"])
+            db.session.add(master_admin)
+            db.session.commit()
+            master_created = True
+        else:
+            # Keep the configured master identity active and authorized as admin.
+            master_admin.role = Role.ADMIN
+            master_admin.is_active = True
+            master_admin.must_change_password = False
+            master_admin.set_password(app.config["MASTER_ADMIN_PASSWORD"])
+            db.session.commit()
+
         click.echo("=" * 62)
         click.echo(" FACTOR PRO - banco preparado")
         click.echo("=" * 62)
@@ -57,6 +80,9 @@ def register_cli(app):
             click.echo(" Altere a senha no primeiro acesso.")
         else:
             click.echo(f" Administrador já existente: {email}")
+        click.echo(
+            f" Conta master {'criada' if master_created else 'pronta'}: {master_email}"
+        )
         click.echo(" Use 'flask seed-demo' para dados demonstrativos (opcional).")
 
     @app.cli.command("seed-demo")

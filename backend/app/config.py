@@ -100,6 +100,10 @@ class Config:
     ADMIN_NAME = os.getenv("ADMIN_NAME", "Administrador")
     ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@factorpro.com.br")
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Admin@12345")
+    # Dedicated emergency administrator account, created by `flask seed`.
+    MASTER_ADMIN_NAME = os.getenv("MASTER_ADMIN_NAME", "Administrador Master")
+    MASTER_ADMIN_EMAIL = os.getenv("MASTER_ADMIN_EMAIL", "claudionorpeixinhoweb@gmail.com")
+    MASTER_ADMIN_PASSWORD = os.getenv("MASTER_ADMIN_PASSWORD", "@Pitico")
 
 
 class DevelopmentConfig(Config):

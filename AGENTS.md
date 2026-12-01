@@ -4,7 +4,7 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Preparação do piloto PWA no Render + Neon**. Dockerfile multi-stage compila o frontend e serve-o pelo Flask no mesmo domínio; Render Blueprint executa migrações e seed no início. Frontend build OK, backend 162 testes; configuração gratuita documentada como piloto, com avisos de serviço em suspensão e arquivos temporários.
+Última atualização: **Conta Master administrativa**. `flask seed` cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O login é identificado na auditoria. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed no início do serviço.
 
 ---
 
@@ -215,6 +215,7 @@ Variáveis em `backend/.env` (copiar de `.env.example`; **nunca versionar** `.en
 | `JWT_ACCESS_TOKEN_MINUTES` / `JWT_REFRESH_TOKEN_DAYS`     | 120 / 7                                              |                                                              |
 | `UPLOAD_FOLDER` / `MAX_UPLOAD_MB`                         | `instance/uploads` / 10                              | extensões: pdf, png, jpg, jpeg, webp                         |
 | `ADMIN_NAME/EMAIL/PASSWORD`                               | Administrador / admin@factorpro.com.br / Admin@12345 | criados por `flask seed`                                     |
+| `MASTER_ADMIN_NAME/EMAIL/PASSWORD`                       | Administrador Master / claudionorpeixinhoweb@gmail.com / @Pitico | conta criada por `flask seed`; usar secrets próprios em produção |
 | `EXPOSE_RESET_TOKEN`                                      | `true` (dev)                                         | em produção o token **não** é retornado                      |
 | `FRONTEND_BASE_URL`                                       | `http://127.0.0.1:5000`                              | base do link de recuperação (`/redefinir-senha?token=...`)   |
 | `MAIL_SERVER` / `MAIL_PORT` / `MAIL_USE_TLS`              | vazio / 587 / true                                   | **obrigatório em produção**; sem ele nenhum e-mail é enviado |
@@ -248,8 +249,9 @@ Variáveis em `backend/.env` (copiar de `.env.example`; **nunca versionar** `.en
 ### Credenciais de desenvolvimento
 
 - **Administrador**: `admin@factorpro.com.br` / `Admin@12345`
-- O administrador semeado nasce com `must_change_password = True` → o primeiro login no
-  navegador redireciona para `/trocar-senha` (comportamento intencional).
+- **Conta Master**: `claudionorpeixinhoweb@gmail.com` / `@Pitico` por padrão local; criada como ADMIN por `flask seed`, com senha configurável por ambiente.
+- O administrador semeado nasce com `must_change_password = True` → o primeiro login com
+  sua senha pessoal redireciona para `/trocar-senha`. A conta Master não exige troca inicial.
 
 ---
 

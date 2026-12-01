@@ -90,7 +90,13 @@ def login():
 
     clear_login_failures(email)
     user.last_login_at = datetime.now(timezone.utc)
-    log_action(AuditAction.LOGIN, "auth", user.id, f"Login de {user.name}", user=user)
+    master_email = current_app.config.get("MASTER_ADMIN_EMAIL", "").strip().lower()
+    description = (
+        f"Login master de {user.name}"
+        if user.email.lower() == master_email
+        else f"Login de {user.name}"
+    )
+    log_action(AuditAction.LOGIN, "auth", user.id, description, user=user)
     db.session.commit()
 
     access_token = _issue_access_token(user)

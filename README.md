@@ -355,9 +355,10 @@ em reinicializações ou novos deploys.
    Render atribuir outro endereço, atualize `FRONTEND_BASE_URL` nas variáveis do
    serviço.
 3. Preencha no Render as variáveis marcadas como secret: `DATABASE_URL`,
-   `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MAIL_SERVER`, `MAIL_USERNAME`, `MAIL_PASSWORD`
-   e `MAIL_DEFAULT_SENDER`. O Blueprint gera `SECRET_KEY` e `JWT_SECRET_KEY`.
-   Use uma senha inicial forte e exclusiva; o primeiro login exigirá a troca.
+   `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MASTER_ADMIN_EMAIL`, `MASTER_ADMIN_PASSWORD`,
+   `MAIL_SERVER`, `MAIL_USERNAME`, `MAIL_PASSWORD` e `MAIL_DEFAULT_SENDER`. O
+   Blueprint gera `SECRET_KEY` e `JWT_SECRET_KEY`. Use senhas próprias no ambiente
+   de produção.
 4. Configure um provedor SMTP que aceite STARTTLS na porta `2525`. O Render bloqueia
    as portas SMTP comuns `25`, `465` e `587`; sem `MAIL_SERVER`, o backend recusa
    iniciar.
