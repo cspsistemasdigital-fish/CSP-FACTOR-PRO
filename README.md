@@ -235,7 +235,7 @@ Opções úteis: ` .\abrir-app.ps1 -SemBuild` (pula o build) e
 - Variáveis de ambiente: `BACKUP_FOLDER` (`instance/backups`), `BACKUP_SCHEDULER_ENABLED`
   (`true`, desligue em `TestingConfig`), `BACKUP_CHECK_INTERVAL_SECONDS` (`60`),
   `BACKUP_PG_DUMP_PATH` (`pg_dump`) e `BACKUP_PG_DUMP_TIMEOUT_SECONDS` (`120`).
-- CLI: `.\.venv\Scripts\flask.exe backup --now`.
+- CLI: `\.venv\Scripts\flask.exe backup --now`.
 - API: `GET/PUT /api/settings/backup`, `POST /api/settings/backup/run`,
   `GET /api/settings/backup/<name>/download` e `DELETE /api/settings/backup/<name>`.
 
@@ -369,6 +369,34 @@ em reinicializações ou novos deploys.
    ou **Adicionar à tela inicial**; no iPhone/Safari, use **Compartilhar → Adicionar
    à Tela de Início**. Esse é o link do PWA instalável; não é um APK nem publicação
    na Play Store/App Store.
+
+### Domínio próprio com Cloudflare + Render
+
+O domínio precisa estar cadastrado e validado no Render antes de ativar o proxy da
+Cloudflare. A aplicação já confia somente no `X-Forwarded-Proto` do proxy Render
+(`PROXY_FIX_X_PROTO=1` no Blueprint); não confia em `X-Forwarded-Host` nem em
+`X-Forwarded-For` para evitar aceitar metadados falsificados.
+
+1. No painel Render, abra o serviço web → **Settings → Custom Domains** e adicione
+   exatamente o domínio/subdomínio que será usado (por exemplo, `app.seudominio.com`).
+   Siga os registros DNS e valores de destino exibidos pelo Render; não copie IPs de
+   exemplos nem crie um registro A arbitrário. Aguarde a validação e o certificado TLS
+   do Render ficarem prontos.
+2. No Cloudflare → **DNS → Records**, crie o CNAME indicado pelo Render. Para começar,
+   deixe **Proxy status: DNS only** (nuvem cinza) até o domínio abrir pelo HTTPS do
+   Render sem erro de certificado.
+3. Depois, se quiser usar o proxy/CDN da Cloudflare, ative **Proxied** (nuvem laranja).
+   Em **SSL/TLS → Overview**, selecione **Full (strict)** — nunca **Flexible**. Ative
+   **Always Use HTTPS** depois de confirmar que o HTTPS está funcional nos dois lados.
+4. Defina `FRONTEND_BASE_URL` no Render para a URL canônica com `https://` do domínio
+   próprio e faça novo deploy. Teste `https://app.seudominio.com/api/health`, a página
+   inicial e login/renovação da sessão. Remova/ajuste regras Cloudflare de cache para
+   não armazenar `/api/*`.
+5. Se o serviço continuar inacessível, temporariamente volte a nuvem cinza, aguarde
+   propagação DNS e confira no Render se o domínio está **Verified** e o certificado
+   ativo. Consulte também `/api/health` e os logs do deploy. Não use Cloudflare SSL
+   **Flexible** para “resolver” erro de TLS: isso costuma criar redirecionamentos e
+   conexões inseguras ao servidor de origem.
 
 No plano gratuito, a primeira abertura depois de um período ocioso pode demorar cerca
 de um minuto enquanto o serviço desperta. O Neon gratuito também suspende o banco

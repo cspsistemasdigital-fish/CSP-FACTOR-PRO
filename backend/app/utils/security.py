@@ -25,7 +25,9 @@ _clients: dict[str, object | None] = {}
 
 
 def _throttle_key(email: str) -> str:
-    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
+    # Use the address resolved by the WSGI server/proxy configuration. Never
+    # consume a client-supplied forwarding header directly for security limits.
+    ip = request.remote_addr or "unknown"
     return f"{email.lower()}|{ip}"
 
 
@@ -163,3 +165,4 @@ def current_user() -> User | None:
 def can_write() -> bool:
     user = current_user()
     return bool(user and user.role in (Role.ADMIN, Role.OPERATOR))
+

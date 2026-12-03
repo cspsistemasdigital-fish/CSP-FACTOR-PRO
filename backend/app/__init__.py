@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import BASE_DIR, get_config, ProductionConfig
 from .extensions import cors, db, jwt, migrate
@@ -259,4 +260,24 @@ def create_app(config_name: str | None = None) -> Flask:
     from .services.backup import start_backup_scheduler
     start_backup_scheduler(app)
 
+    # Trust only the explicitly configured proxy headers. In particular, do not
+    # trust X-Forwarded-Host or client IP headers by default: incorrect hop counts
+    # can let clients forge request metadata. Render's HTTPS forwarding header is
+    # enabled in render.yaml; other deployments must configure their own counts.
+    if config_class is ProductionConfig:
+        trusted_for = app.config["PROXY_FIX_X_FOR"]
+        trusted_proto = app.config["PROXY_FIX_X_PROTO"]
+        if trusted_for < 0 or trusted_proto < 0:
+            raise RuntimeError("PROXY_FIX_X_FOR/PROXY_FIX_X_PROTO não podem ser negativos.")
+        if trusted_for or trusted_proto:
+            app.wsgi_app = ProxyFix(
+                app.wsgi_app,
+                x_for=trusted_for,
+                x_proto=trusted_proto,
+                x_host=0,
+                x_port=0,
+                x_prefix=0,
+            )
+
     return app
+

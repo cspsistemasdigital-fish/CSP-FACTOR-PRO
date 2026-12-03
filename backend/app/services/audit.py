@@ -21,12 +21,9 @@ def log_action(
     actor = user or g.get("current_user")
     ip_address = None
     if has_request_context():
-        ip_address = (
-            (request.headers.get("X-Forwarded-For", request.remote_addr or "") or "")
-            .split(",")[0]
-            .strip()[:64]
-            or None
-        )
+        # request.remote_addr is set by the WSGI server or explicitly trusted
+        # ProxyFix configuration; do not record an arbitrary X-Forwarded-For value.
+        ip_address = (request.remote_addr or "")[:64] or None
     entry = AuditLog(
         user_id=getattr(actor, "id", None),
         user_email=getattr(actor, "email", None),
@@ -56,3 +53,4 @@ def diff_changes(before: dict, after: dict) -> dict:
         if old_value != new_value:
             changes[key] = [old_value, new_value]
     return changes
+

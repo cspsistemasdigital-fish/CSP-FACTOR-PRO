@@ -28,6 +28,12 @@ services:
         value: Administrador
       - key: FRONTEND_BASE_URL
         value: https://factor-pro.onrender.com
+      # Render terminates HTTPS and forwards the original scheme. Trust only
+      # that single, verified proxy header; never trust forwarded host/IP here.
+      - key: PROXY_FIX_X_PROTO
+        value: "1"
+      - key: PROXY_FIX_X_FOR
+        value: "0"
       - key: MAIL_SERVER
         sync: false
       - key: MAIL_PORT

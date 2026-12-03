@@ -35,6 +35,12 @@ class Config:
     JSON_SORT_KEYS = False
     PROPAGATE_EXCEPTIONS = False
 
+    # Reverse proxy headers are opt-in and each trusted hop must be configured
+    # explicitly. Keep host and client IP headers untrusted unless the proxy chain
+    # has been verified for the deployment.
+    PROXY_FIX_X_FOR = int(os.getenv("PROXY_FIX_X_FOR", "0"))
+    PROXY_FIX_X_PROTO = int(os.getenv("PROXY_FIX_X_PROTO", "0"))
+
     # Database
     SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -147,3 +153,4 @@ CONFIG_MAP = {
 def get_config(name: str | None = None):
     env = (name or os.getenv("FLASK_ENV") or "development").lower()
     return CONFIG_MAP.get(env, DevelopmentConfig)
+
