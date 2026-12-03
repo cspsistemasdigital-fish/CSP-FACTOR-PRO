@@ -1,0 +1,7 @@
+{
+  "name": "factor-pro-cloudflare-build",
+  "private": true,
+  "scripts": {
+    "build:cloudflare": "npm --prefix frontend ci && npm --prefix frontend run build"
+  }
+}
