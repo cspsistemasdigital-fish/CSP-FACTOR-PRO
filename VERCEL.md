@@ -58,19 +58,21 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    das variáveis de ambiente da Vercel, nunca no repositório ou no chat.
 
 6. Aplique primeiro todas as migrações ao Supabase usando uma conexão ao banco
-   acessível pelo terminal. Para apenas migrar, use `FLASK_ENV=development` localmente
-   (o endereço do banco continua sendo o Supabase); isso evita a validação de SMTP
-   da configuração de produção antes de ela estar pronta:
+   acessível pelo terminal. Na raiz do repositório, execute o script; ele já usa o
+   host PostgreSQL do projeto e pedirá somente a senha do banco com entrada oculta.
+   Se copiar uma connection string diferente de **Supabase > Connect**, defina-a em
+   `DATABASE_URL` antes de executar. A chave `sb_publishable_...` é para APIs públicas
+   do cliente, não é uma URL nem uma credencial para migrar diretamente o PostgreSQL.
+   O script muda para `backend/` antes de invocar
+   Flask-Migrate. Isso faz o comando encontrar `backend/migrations` e usa a
+   configuração local de desenvolvimento, sem exigir SMTP para migrar:
 
    ```powershell
-   $env:PYTHONPATH = "backend"
-   $env:FLASK_ENV = "development"
-   $env:DATABASE_URL = "postgresql+psycopg2://..."
-   python -m flask --app backend.wsgi db upgrade
+   powershell -ExecutionPolicy Bypass -File .\deploy\migrate-supabase.ps1
    ```
 
-   Confirme que o banco chegou à revisão atual com `python -m flask --app
-   backend.wsgi db current`. Só então execute `deploy/supabase-admin.sql` no SQL
+   O script imprime a revisão atual ao concluir. Deve ser `4e6f8a1b2c3d`. Só então
+   execute `deploy/supabase-admin.sql` no SQL
    Editor. O erro `relation public.users does not exist` significa que essa etapa
    de migração ainda não foi aplicada; não crie apenas `users` manualmente, pois o
    restante das tabelas também é necessário para a aplicação.
