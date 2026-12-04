@@ -4,7 +4,7 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Cadastro público com confirmação de e-mail**. `/cadastre-se` cria conta como VIEWER inativa; o link de confirmação de uso único, com validade de 24h, ativa o usuário. Aplicar migração `4e6f8a1b2c3d` e configurar SMTP + `FRONTEND_BASE_URL` com o domínio do frontend antes de liberar o cadastro; o Supabase fornece o banco, mas o Flask precisa de SMTP configurado separadamente na Vercel. Use `deploy/migrate-supabase.ps1` da raiz para aplicar migrações sem erro de caminho relativo (`migrations` fica em `backend/`) e, depois, `deploy/supabase-admin.sql` para criar o admin inicial com troca de senha obrigatória. `flask seed` cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O login é identificado na auditoria. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed no início do serviço.
+Última atualização: **Supabase com Vercel**. O Flask reconhece `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` e `POSTGRES_PRISMA_URL` sincronizados pela integração Vercel, priorizando Session Pooler no runtime; migrar schema e criar usuário admin continuam passos manuais. `/cadastre-se` cria conta como VIEWER inativa; link de confirmação de uso único, válido 24h, ativa o usuário. Configurar SMTP + `FRONTEND_BASE_URL` para habilitar cadastro por e-mail. Use `deploy/migrate-supabase.ps1` da raiz para aplicar migrações e, depois, `deploy/supabase-admin.sql` para criar o admin inicial. Confirmar projeto do pooler `mjbflorfedrcegmrnguw`, pois a URL direta anterior apontava para outro ref. `flask seed` também cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed.
 
 ---
 
@@ -914,6 +914,10 @@ cspsistemasdigital-fish`).
   compatível com o requisito do build Vercel.
 - Em Vercel, definir PostgreSQL, secrets e SMTP; migracoes e seed sao manuais. O
   processo de backup em thread deve ficar desligado em Functions.
+- A integração Supabase/Vercel fornece `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` e
+  `POSTGRES_PRISMA_URL`; o backend reconhece esses nomes automaticamente e prioriza
+  `POSTGRES_URL_NON_POOLING` na Function Vercel. Variáveis da integração têm
+  precedência sobre `DATABASE_URL` nessa plataforma.
 - O cadastro público (`/cadastre-se`) só ativa o perfil VIEWER após confirmação
   por e-mail; configurar `FRONTEND_BASE_URL` para o domínio HTTPS da Vercel e
   aplicar a migração `4e6f8a1b2c3d_email_verification_tokens.py` antes de habilitar.

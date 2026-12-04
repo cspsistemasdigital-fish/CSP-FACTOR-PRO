@@ -1,8 +1,16 @@
 $ErrorActionPreference = "Stop"
 
 $connectionTemplate = $env:DATABASE_URL
+# Ignore the earlier direct endpoint: it failed DNS resolution and may also
+# target a different project. Use the shared session pooler details supplied later.
+if ($connectionTemplate -and $connectionTemplate.Contains("@db.vfvodgyiupybsxayhcui.supabase.co:5432/postgres")) {
+    $connectionTemplate = $null
+}
+if ($connectionTemplate -and $connectionTemplate -match '://\.\.\.') {
+    $connectionTemplate = $null
+}
 if ([string]::IsNullOrWhiteSpace($connectionTemplate)) {
-    $connectionTemplate = "postgresql://postgres:[YOUR-DATABASE-PASSWORD]@db.vfvodgyiupybsxayhcui.supabase.co:5432/postgres?sslmode=require"
+    $connectionTemplate = "postgresql://postgres.mjbflorfedrcegmrnguw:[YOUR-DATABASE-PASSWORD]@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
 }
 
 if ($connectionTemplate.Contains("[YOUR-DATABASE-PASSWORD]")) {
@@ -39,11 +47,12 @@ if (-not (Test-Path -LiteralPath $python)) {
 # The migration folder is relative to the backend working directory. Development
 # config is used locally so SMTP secrets are not needed just to apply migrations.
 $env:FLASK_ENV = "development"
+Write-Host "Conectando ao Supabase pelo Session Pooler: aws-2-us-east-1.pooler.supabase.com:5432 (projeto mjbflorfedrcegmrnguw)."
 Push-Location $backendDir
 try {
     & $python -m flask --app wsgi:app db upgrade
     if ($LASTEXITCODE -ne 0) {
-        throw "A migração do Supabase falhou. Confira DATABASE_URL e o log acima."
+        throw "A migração do Supabase falhou. A causa é a mensagem psycopg2/SQLAlchemy acima; ao pedir ajuda, envie essa mensagem sem credenciais."
     }
 
     & $python -m flask --app wsgi:app db current

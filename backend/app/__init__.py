@@ -193,8 +193,8 @@ def create_app(config_name: str | None = None) -> Flask:
     if config_class is ProductionConfig:
         if "sqlite" in app.config["SQLALCHEMY_DATABASE_URI"]:
             raise RuntimeError(
-                "Produção exige PostgreSQL. Configure DATABASE_URL "
-                "(postgresql+psycopg2://...) no arquivo .env."
+                "Produção exige PostgreSQL. Configure DATABASE_URL ou conecte "
+                "as variáveis POSTGRES_URL_* do Supabase/Vercel."
             )
         if app.config["SECRET_KEY"].startswith("dev-"):
             raise RuntimeError("Produção exige SECRET_KEY própria no arquivo .env.")

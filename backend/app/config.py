@@ -20,7 +20,43 @@ def _bool(name: str, default: bool = False) -> bool:
 
 
 def _database_uri() -> str:
-    url = os.getenv("DATABASE_URL", "sqlite:///instance/factorpro.db")
+    # The Supabase/Vercel integration provides POSTGRES_URL_* variables rather
+    # than DATABASE_URL. Prefer its session-pooler URL on Vercel (IPv4 and
+    # suitable for the Flask Function); keep DATABASE_URL as the local/custom
+    # deployment override elsewhere.
+    if os.getenv("VERCEL") == "1":
+        variable_names = (
+            "POSTGRES_URL_NON_POOLING",
+            "POSTGRES_URL",
+            "POSTGRES_PRISMA_URL",
+            "DATABASE_URL",
+        )
+    else:
+        variable_names = (
+            "DATABASE_URL",
+            "POSTGRES_URL_NON_POOLING",
+            "POSTGRES_URL",
+            "POSTGRES_PRISMA_URL",
+        )
+
+    url = None
+    for variable_name in variable_names:
+        candidate = (os.getenv(variable_name) or "").strip()
+        if not candidate:
+            continue
+        if "[your-database-password]" in candidate.lower() or "://..." in candidate:
+            continue
+        if candidate.startswith(("postgresql://", "postgresql+psycopg2://", "postgres://", "sqlite:///")):
+            url = candidate
+            break
+    if url is None:
+        url = "sqlite:///instance/factorpro.db"
+
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg2://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql://"):]
+
     # Make relative SQLite paths deterministic (always inside the backend folder).
     if url.startswith("sqlite:///") and not url.startswith("sqlite:////"):
         relative = url.replace("sqlite:///", "", 1)

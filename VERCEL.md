@@ -33,6 +33,12 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    - `EXPOSE_RESET_TOKEN=false`
    - `BACKUP_SCHEDULER_ENABLED=false`
 
+   A integração Supabase/Vercel também sincroniza `POSTGRES_URL_NON_POOLING`,
+   `POSTGRES_URL` e `POSTGRES_PRISMA_URL`. O backend reconhece esses nomes e, na
+   Vercel, prioriza `POSTGRES_URL_NON_POOLING` (Session Pooler IPv4) sobre uma
+   `DATABASE_URL` antiga. Confirme que a conexão está disponível no ambiente
+   **Production** e faça um novo deploy para a Function receber as variáveis.
+
    O `wsgi.py` usa `/tmp` para a instancia, uploads e backups na Vercel, e desliga o
    agendador em thread. O frontend usa `/api` no mesmo dominio por padrao.
 
@@ -59,8 +65,8 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
 
 6. Aplique primeiro todas as migrações ao Supabase usando uma conexão ao banco
    acessível pelo terminal. Na raiz do repositório, execute o script; ele já usa o
-   host PostgreSQL do projeto e pedirá somente a senha do banco com entrada oculta.
-   Se copiar uma connection string diferente de **Supabase > Connect**, defina-a em
+   host Session Pooler IPv4 informado e pedirá somente a senha do banco com entrada oculta.
+   Se copiar outra connection string de **Supabase > Connect**, defina-a em
    `DATABASE_URL` antes de executar. A chave `sb_publishable_...` é para APIs públicas
    do cliente, não é uma URL nem uma credencial para migrar diretamente o PostgreSQL.
    O script muda para `backend/` antes de invocar
@@ -76,6 +82,12 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    Editor. O erro `relation public.users does not exist` significa que essa etapa
    de migração ainda não foi aplicada; não crie apenas `users` manualmente, pois o
    restante das tabelas também é necessário para a aplicação.
+
+   Atenção: o host direto informado antes continha o projeto `vfvodgyiupybsxayhcui`,
+   mas os dados do Session Pooler informados depois identificam `mjbflorfedrcegmrnguw`.
+   São projetos diferentes. O script usa agora o Session Pooler mais recente. Confirme
+   que esse é o projeto correto e configure a `DATABASE_URL` do backend na Vercel para
+   esse mesmo banco; não misture connection strings dos dois projetos.
 
    Alternativamente, após configurar todos os secrets de produção incluindo SMTP,
    use `FLASK_ENV=production` e execute `flask db upgrade` seguido de `flask seed`:
