@@ -4,7 +4,7 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Conta Master administrativa**. `flask seed` cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O login é identificado na auditoria. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed no início do serviço.
+Última atualização: **Cadastro público com confirmação de e-mail**. `/cadastre-se` cria conta como VIEWER inativa; o link de confirmação de uso único, com validade de 24h, ativa o usuário. Aplicar migração `4e6f8a1b2c3d` e configurar SMTP + `FRONTEND_BASE_URL` com o domínio do frontend antes de liberar o cadastro. `flask seed` cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O login é identificado na auditoria. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed no início do serviço.
 
 ---
 
@@ -310,7 +310,7 @@ Dashboard autenticado em `/dashboard`.
 
 | Recurso           | Rotas                                                                                                                                                                                                                                                                                                                                         |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **auth**          | `POST /login` `POST /refresh` `POST /logout` `GET /me` `POST /change-password` `POST /forgot-password` `POST /reset-password`                                                                                                                                                                                                                 |
+| **auth**          | `POST /register` `POST /verify-email` `POST /login` `POST /refresh` `POST /logout` `GET /me` `POST /change-password` `POST /forgot-password` `POST /reset-password`                                                                                                                                                                                                                 |
 | **users** (ADMIN) | `GET/POST /` `PUT /<id>` `POST /<id>/reset-password` `GET /audit-logs` (filtros: entity, action, user_id, search, date_from, date_to)                                                                                                                                                                                                         |
 | **clients**       | `GET /` (search, status, blocked, overdue, page, per_page) `GET /options` `GET /<id>` `GET /<id>/history` `POST /` `PUT /<id>` `PATCH /<id>/block` (ADMIN/OPERATOR, motivo obrigatório) `DELETE /<id>` (ADMIN)                                                                                                                                    |
 | **cheques**       | `GET /` `GET /banks` `GET /<id>` `POST /` `PUT /<id>` `PATCH /<id>/status` `DELETE /<id>` (ADMIN) + `POST/GET/DELETE /<id>/attachment` + `GET/POST /<id>/photos`, `GET/DELETE /<id>/photos/<attachment_id>` (upload/remoção: ADMIN/OPERATOR)                                                                                                  |
@@ -914,6 +914,9 @@ cspsistemasdigital-fish`).
   compatível com o requisito do build Vercel.
 - Em Vercel, definir PostgreSQL, secrets e SMTP; migracoes e seed sao manuais. O
   processo de backup em thread deve ficar desligado em Functions.
+- O cadastro público (`/cadastre-se`) só ativa o perfil VIEWER após confirmação
+  por e-mail; configurar `FRONTEND_BASE_URL` para o domínio HTTPS da Vercel e
+  aplicar a migração `4e6f8a1b2c3d_email_verification_tokens.py` antes de habilitar.
 - O filesystem da Function e somente leitura, exceto `/tmp`, que e temporario. Uploads,
   logo e backups ainda precisam de armazenamento persistente externo para uso duravel.
 - Procedimentos detalhados: `CLOUDFLARE.md` e `VERCEL.md`.

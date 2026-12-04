@@ -1,4 +1,4 @@
-"""Transactional e-mail delivery (password recovery and report sharing).
+"""Transactional e-mail delivery (account verification, password recovery, reports).
 
 Delivery only happens when SMTP is configured (`MAIL_SERVER`). The system never
 sends marketing e-mail. Sending a report always requires an explicit action of
@@ -89,6 +89,34 @@ def send_password_reset_email(to_email: str, name: str, reset_url: str) -> bool:
         to_email,
         message["Subject"],
         message.get_content(),
+        name,
+    )
+
+
+def send_email_verification_email(to_email: str, name: str, verification_url: str) -> bool:
+    """Send the one-time link required to activate a self-registered account."""
+    if not mail_is_configured():
+        return False
+    hours = current_app.config.get("EMAIL_VERIFICATION_TOKEN_HOURS", 24)
+    body = "\n".join(
+        [
+            f"Olá, {name or 'tudo bem'}.",
+            "",
+            "Recebemos um cadastro no FACTOR PRO usando este endereço de e-mail.",
+            f"Para confirmar seu endereço e ativar a conta, acesse o link abaixo (válido por {hours} horas):",
+            "",
+            verification_url,
+            "",
+            "Se você não fez este cadastro, ignore esta mensagem.",
+            "",
+            "Este é um e-mail automático e não recebe respostas.",
+            "FACTOR PRO — Gestão Financeira Inteligente",
+        ]
+    )
+    return send_text_email(
+        to_email,
+        "FACTOR PRO — confirme seu e-mail",
+        body,
         name,
     )
 

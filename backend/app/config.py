@@ -73,9 +73,10 @@ class Config:
     # Password recovery
     EXPOSE_RESET_TOKEN = _bool("EXPOSE_RESET_TOKEN", True)
     RESET_TOKEN_MINUTES = 30
+    EMAIL_VERIFICATION_TOKEN_HOURS = 24
     FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://127.0.0.1:5000").rstrip("/")
 
-    # Transactional e-mail (password recovery). When MAIL_SERVER is empty the
+    # Transactional e-mail (registration verification and password recovery). When MAIL_SERVER is empty the
     # system does not attempt delivery and only logs in development.
     MAIL_SERVER = os.getenv("MAIL_SERVER", "").strip()
     MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))

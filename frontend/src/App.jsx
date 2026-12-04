@@ -9,6 +9,8 @@ import AppLayout from './components/layout/AppLayout'
 // Layout, guards and the boot screen remain eager: they are needed before any
 // page can render.
 const Login = lazy(() => import('./pages/auth/Login'))
+const Register = lazy(() => import('./pages/auth/Register'))
+const ConfirmEmail = lazy(() => import('./pages/auth/ConfirmEmail'))
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
 const ForcePasswordChange = lazy(() => import('./pages/auth/ForcePasswordChange'))
@@ -100,6 +102,8 @@ export default function App() {
 
         <Route element={<RequireGuest />}>
           <Route path="/login" element={<Login />} />
+          <Route path="/cadastre-se" element={<Register />} />
+          <Route path="/confirmar-email" element={<ConfirmEmail />} />
           <Route path="/esqueci-senha" element={<ForgotPassword />} />
           <Route path="/redefinir-senha" element={<ResetPassword />} />
         </Route>

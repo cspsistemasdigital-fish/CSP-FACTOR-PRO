@@ -60,9 +60,14 @@ export default function Login() {
   return (
     <AuthLayout
       footer={
-        <span>
-          Problemas para acessar? <Link to="/esqueci-senha">Recuperar senha</Link>
-        </span>
+        <div className="d-flex flex-column gap-2">
+          <span>
+            Não tem acesso? <Link to="/cadastre-se">CADASTRE-SE</Link>
+          </span>
+          <span>
+            Problemas para acessar? <Link to="/esqueci-senha">Recuperar senha</Link>
+          </span>
+        </div>
       }
     >
       <div className="auth-card-title">

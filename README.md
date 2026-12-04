@@ -324,8 +324,9 @@ o frontend; a Vercel usa uma Function Python para o Flask e assets estáticos na
 1. Configure `backend/.env` com `FLASK_ENV=production`, `DATABASE_URL` PostgreSQL,
    `SECRET_KEY`/`JWT_SECRET_KEY` fortes, `FRONTEND_BASE_URL` público e o SMTP
    (`MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
-   `MAIL_DEFAULT_SENDER`) para a recuperação de senha e o envio do relatório de
-   empréstimos por e-mail.
+   `MAIL_DEFAULT_SENDER`) para cadastro/confirmação, recuperação de senha e envio
+   de relatórios por e-mail. O `FRONTEND_BASE_URL` deve ser o domínio HTTPS público
+   da SPA para que os links de confirmação e recuperação funcionem.
 2. Opcional: `RATE_LIMIT_STORAGE_URL=redis://...` para throttling de login compartilhado
    entre instâncias (sem Redis, usa memória com fallback automático).
 3. Configure o backup: `BACKUP_FOLDER`, `BACKUP_SCHEDULER_ENABLED=true` em **um único**
@@ -334,7 +335,8 @@ o frontend; a Vercel usa uma Function Python para o Flask e assets estáticos na
    inclusão de uploads são ajustados na interface (tabela `settings`).
 4. `flask db upgrade` para aplicar as migrações (inclui
    `269e70536ab9_loans_and_installments.py` e
-   `a7c4e1b9d2f3_document_attachments.py`).
+   `a7c4e1b9d2f3_document_attachments.py` e
+   `4e6f8a1b2c3d_email_verification_tokens.py`).
 5. `flask seed` para criar o administrador inicial.
 6. `npm run build` no frontend (o Flask serve `frontend/dist`).
 7. Sirva com um WSGI server (waitress/gunicorn) atrás de HTTPS.

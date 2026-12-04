@@ -13,6 +13,7 @@ from .document import (  # noqa: F401
     is_overdue,
 )
 from .document_attachment import DocumentAttachment  # noqa: F401
+from .email_verification_token import EmailVerificationToken  # noqa: F401
 from .installment import Installment  # noqa: F401
 from .loan import Loan, LoanStatus  # noqa: F401
 from .operation import Operation, OperationStatus  # noqa: F401
@@ -31,6 +32,7 @@ __all__ = [
     "Client",
     "ClientStatus",
     "DocumentAttachment",
+    "EmailVerificationToken",
     "DocumentKind",
     "DocumentStatus",
     "Installment",
