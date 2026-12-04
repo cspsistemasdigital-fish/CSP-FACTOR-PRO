@@ -9,17 +9,19 @@ Workers nao executa este backend Flask.
 No Worker `csp-factor-pro`, branch `main`, configure:
 
 - Root directory: `/`
-- Build command: `npm run build:cloudflare`
+- Build command: deixe em branco (opcional)
 - Deploy command: `npm run deploy:cloudflare`
 - Node.js: 22.x
 
-O `package-lock.json` da raiz precisa permanecer sincronizado com `package.json`.
-Ele e intencionalmente sem dependencias: a instalacao automatica da raiz nao baixa
-Wrangler antes do build. O frontend e instalado de forma reprodutivel pelo lockfile
-`frontend/package-lock.json`. O deploy roda Wrangler uma vez, sem repetir o build.
+O comando de deploy e autocontido: instala o frontend pelo lockfile
+`frontend/package-lock.json`, compila para `frontend/dist` e so entao executa o
+Wrangler. Deixe o Build command vazio para que o build nao seja repetido em outra
+etapa do Workers Builds. A instalacao automatica da raiz usa um `package-lock.json`
+minimo e sincronizado com `package.json`; o Wrangler e obtido no comando de deploy.
 
-Nao use `npx wrangler deploy` como Build command. O build precisa terminar antes da
-publicacao para criar `frontend/dist`, configurado como diretorio de assets no Wrangler.
+Nao substitua o Deploy command por `npx wrangler deploy`: sem o script, o Wrangler
+pode procurar `frontend/dist` antes de ele ter sido criado. O script verifica o build
+antes de publicar os assets.
 
 ## API Flask
 
