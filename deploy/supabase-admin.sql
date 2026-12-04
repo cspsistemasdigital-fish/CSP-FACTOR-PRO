@@ -6,6 +6,14 @@
 -- A troca de senha é obrigatória no primeiro login.
 -- Reexecutar este script redefine a senha acima.
 
+DO $$
+BEGIN
+    IF to_regclass('public.users') IS NULL THEN
+        RAISE EXCEPTION 'Esquema FACTOR PRO ausente: execute primeiro as migrações com flask db upgrade; depois rode novamente este SQL.';
+    END IF;
+END
+$$;
+
 BEGIN;
 
 INSERT INTO public.users (

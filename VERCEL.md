@@ -57,8 +57,26 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    não use a senha normal da conta. Cadastre-a somente no campo `MAIL_PASSWORD`
    das variáveis de ambiente da Vercel, nunca no repositório ou no chat.
 
-6. Aplique migracoes e crie o administrador uma vez, com as variaveis de producao e
-   uma conexao ao banco acessivel pelo terminal:
+6. Aplique primeiro todas as migrações ao Supabase usando uma conexão ao banco
+   acessível pelo terminal. Para apenas migrar, use `FLASK_ENV=development` localmente
+   (o endereço do banco continua sendo o Supabase); isso evita a validação de SMTP
+   da configuração de produção antes de ela estar pronta:
+
+   ```powershell
+   $env:PYTHONPATH = "backend"
+   $env:FLASK_ENV = "development"
+   $env:DATABASE_URL = "postgresql+psycopg2://..."
+   python -m flask --app backend.wsgi db upgrade
+   ```
+
+   Confirme que o banco chegou à revisão atual com `python -m flask --app
+   backend.wsgi db current`. Só então execute `deploy/supabase-admin.sql` no SQL
+   Editor. O erro `relation public.users does not exist` significa que essa etapa
+   de migração ainda não foi aplicada; não crie apenas `users` manualmente, pois o
+   restante das tabelas também é necessário para a aplicação.
+
+   Alternativamente, após configurar todos os secrets de produção incluindo SMTP,
+   use `FLASK_ENV=production` e execute `flask db upgrade` seguido de `flask seed`:
 
    ```powershell
    $env:PYTHONPATH = "backend"
