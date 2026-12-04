@@ -15,17 +15,9 @@ const api = axios.create({
 export function setAccessToken(token) {
   accessToken = token || null
 }
-
 export function setSessionHandlers(next) {
   handlers = { ...handlers, ...next }
 }
-
-api.interceptors.request.use((config) => {
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`
-  }
-  return config
-})
 
 async function refreshAccessToken() {
   if (!refreshPromise) {
@@ -44,7 +36,6 @@ async function refreshAccessToken() {
   return refreshPromise
 }
 
-/** Silent session restore on application start (httpOnly refresh cookie). */
 export async function bootstrapSession() {
   try {
     return await refreshAccessToken()
@@ -52,6 +43,13 @@ export async function bootstrapSession() {
     return null
   }
 }
+
+api.interceptors.request.use((config) => {
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`
+  }
+  return config
+})
 
 api.interceptors.response.use(
   (response) => response,
@@ -73,7 +71,6 @@ api.interceptors.response.use(
   },
 )
 
-/** Normalize backend errors for forms and toasts. */
 export function apiError(error) {
   const data = error?.response?.data
   return {

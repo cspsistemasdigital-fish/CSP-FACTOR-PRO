@@ -17,8 +17,7 @@ const SHELL_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
+    caches.open(SHELL_CACHE)
       .then((cache) => cache.addAll(SHELL_ASSETS))
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()),
@@ -27,15 +26,12 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith('factorpro-') && !key.startsWith(VERSION))
-            .map((key) => caches.delete(key)),
-        ),
-      )
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => key.startsWith('factorpro-') && !key.startsWith(VERSION))
+          .map((key) => caches.delete(key)),
+      ))
       .then(() => self.clients.claim()),
   )
 })
@@ -50,7 +46,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  if (isApiRequest(url)) return // never cache financial data
+  if (isApiRequest(url)) return
 
   if (request.mode === 'navigate') {
     event.respondWith(

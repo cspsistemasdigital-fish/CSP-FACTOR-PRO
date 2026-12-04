@@ -1,57 +1,55 @@
 # Build e deploy no Cloudflare Workers
 
-O repositório mantém a aplicação Vite em `frontend/`. A configuração Wrangler fica na
-raiz e publica **somente** os arquivos compilados em `frontend/dist` (não os fontes React).
+O repositório mantém a aplicação Vite em `frontend/` e publica somente o conteúdo gerado
+em `frontend/dist`.
 
-## Configuração obrigatória no painel Workers Builds
+## Workers Builds
 
-Para o Worker `csp-factor-pro`, branch `main`, configure:
+Configure no painel do Worker `csp-factor-pro`, branch `main`:
 
 - **Root directory:** `/`
 - **Build command:** `npm run build:cloudflare`
-- **Deploy command:** `npx --yes wrangler@4.171.0 deploy`
-- **Environment variables (build):** opcionalmente `VITE_API_URL`, conforme abaixo.
+- **Deploy command:** `npm run deploy:cloudflare`
+- **Node.js:** versão compatível com Vite e Wrangler (22.x recomendado)
+- **Cache:** limpe o cache de build antes do primeiro retry
+- **Build variable:** opcionalmente `VITE_API_URL` terminando em `/api`
 
-O Cloudflare instala automaticamente o pacote npm da raiz (`npm clean-install`). É esperado
-que essa etapa diga que atualizou 1 pacote: a raiz é apenas o script de orquestração, sem
-dependências. O build real roda em `frontend/`, onde `frontend/package.json` e o lockfile
-completo declaram React, Vite e demais dependências. `npm run build:cloudflare` executa:
+O script raiz usa `package-lock.json` próprio e declara o Wrangler em `devDependencies`.
+O script `build:cloudflare` instala o frontend com `npm ci` no diretório `frontend/` e executa
+`npm run build`; o script `deploy:cloudflare` repete o build antes de chamar o Wrangler.
+Essa proteção evita que o deploy execute quando `frontend/dist` não existir.
 
-```sh
-npm --prefix frontend ci && npm --prefix frontend run build
-```
-
-Isso gera `frontend/dist`; em seguida o comando de deploy executa Wrangler a partir da raiz,
-que lê `wrangler.jsonc` e publica o caminho `./frontend/dist`, com fallback de SPA para rotas
-React. **Não deixe Build command vazio**: o `deploy_command` sozinho não deve ser responsável
-por compilar os assets.
-
-Depois de salvar a configuração, limpe o build cache do trigger no painel Cloudflare e use
-**Retry build** no deployment que falhou (ou faça um novo push). A integração/painel não pode
-ser alterada por um commit do repositório; esses campos precisam ser salvos no Cloudflare.
+Não use um deploy apenas com `npx wrangler deploy`; configure também o Build command.
+A execução de `npm run deploy:cloudflare` garante que o build ocorre antes da leitura dos assets.
 
 ## API do backend
 
-Por padrão, o frontend usa `VITE_API_URL=/api`, portanto espera que `/api/*` no mesmo domínio
-seja encaminhado ao backend Flask, por exemplo via roteamento/proxy Cloudflare para o serviço
-Render. Se o endpoint do backend for diferente, configure `VITE_API_URL` nas variáveis de
-ambiente de build como uma URL base que termina em `/api` (por exemplo
-`https://api.seudominio.com/api`) e configure CORS/credenciais no backend para o domínio
-frontend. Para login baseado em cookie, prefira proxy sob o mesmo domínio; cookies entre
-sites podem ser bloqueados pelo navegador.
+Por padrão o frontend usa `/api`. Use o mesmo domínio com proxy/rewrite Cloudflare para o
+backend Render ou configure `VITE_API_URL=https://seu-backend.onrender.com/api`. A variável
+é aplicada durante o `vite build`, não em runtime. Configure CORS no backend para o domínio
+do Worker e mantenha HTTPS em ambos os lados.
 
-## Verificação do build
+## Wrangler
 
-Confirme no log, nesta ordem:
+`wrangler.jsonc` contém:
 
-1. etapa automática `npm clean-install` da raiz concluída;
-2. `npm ci` no frontend concluído;
-3. `vite build` conclui e cria `frontend/dist/index.html` e os bundles;
-4. Wrangler lê assets de `/opt/buildhome/repo/frontend/dist` e finaliza o deploy.
+```json
+{
+  "assets": {
+    "directory": "./frontend/dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
 
-`frontend/dist` é saída gerada, está ignorada pelo Git e não deve ser commitada. O
-`frontend/package-lock.json` versionado corresponde ao `frontend/package.json`; execute
-`npm ci` em `frontend/` localmente para detectar divergências antes de publicar.
+Nunca commit `frontend/dist`: ele é gerado no pipeline e já está em `.gitignore`.
 
-Workers Builds não oferece logs/configuração do painel através deste repositório. Se o retry
-falhar, compartilhe o log desde a etapa de instalação até a saída do Wrangler.
+## Verificação esperada
+
+Um retry bem-sucedido deve mostrar:
+
+1. instalação da raiz com lockfile;
+2. `npm ci` em `frontend/`;
+3. `vite build` e criação de `frontend/dist/index.html`;
+4. Wrangler encontrando `frontend/dist` e lendo os assets;
+5. deploy concluído.
