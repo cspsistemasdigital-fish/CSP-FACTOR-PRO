@@ -9,15 +9,20 @@ raiz para que Workers Builds possa encontrá-la automaticamente; os assets são 
 Configure o projeto no Cloudflare Workers Builds com:
 
 - **Root directory:** `/`
-- **Build command:** `npm run build:cloudflare`
-- **Deploy command:** `npx --yes wrangler@4.171.0 deploy`
+- **Build command:** deixe vazio (o deploy abaixo compila o frontend antes do Wrangler)
+- **Deploy command:** `npm run deploy:cloudflare`
 - **Branch:** `main`
 
 O `npm clean-install` automático da raiz usa `package.json` e `package-lock.json`
-versionados na raiz (não há dependências npm na raiz). O comando de build instala as
+versionados na raiz. O comando de deploy executa `build:cloudflare`, que instala as
 dependências frontend de forma travada a partir de `frontend/package-lock.json`, executa
-`vite build` e grava o resultado em `frontend/dist`. O Wrangler então usa
-`wrangler.jsonc` e publica esse diretório com fallback SPA.
+`vite build` e grava o resultado em `frontend/dist`. Só depois disso ele chama Wrangler,
+que usa `wrangler.jsonc` e publica o diretório com fallback SPA. Assim, mesmo que o painel
+não execute um build command separado, Wrangler não será chamado antes do build Vite.
+
+Também é possível configurar **Build command** como `npm run build:cloudflare` para
+visualizar o build como etapa separada; nesse caso, o deploy repetirá o build como uma
+verificação deliberada de que os assets existem antes de publicar.
 
 O diretório `frontend/dist` é gerado, ignorado pelo Git, e não deve ser commitado.
 
