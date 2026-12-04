@@ -4,7 +4,7 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Cadastro público com confirmação de e-mail**. `/cadastre-se` cria conta como VIEWER inativa; o link de confirmação de uso único, com validade de 24h, ativa o usuário. Aplicar migração `4e6f8a1b2c3d` e configurar SMTP + `FRONTEND_BASE_URL` com o domínio do frontend antes de liberar o cadastro. `flask seed` cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O login é identificado na auditoria. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed no início do serviço.
+Última atualização: **Cadastro público com confirmação de e-mail**. `/cadastre-se` cria conta como VIEWER inativa; o link de confirmação de uso único, com validade de 24h, ativa o usuário. Aplicar migração `4e6f8a1b2c3d` e configurar SMTP + `FRONTEND_BASE_URL` com o domínio do frontend antes de liberar o cadastro; o Supabase fornece o banco, mas o Flask precisa de SMTP configurado separadamente na Vercel. `deploy/supabase-admin.sql` insere a conta master inicial com troca de senha obrigatória; rodar após as migrações. `flask seed` cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O login é identificado na auditoria. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed no início do serviço.
 
 ---
 

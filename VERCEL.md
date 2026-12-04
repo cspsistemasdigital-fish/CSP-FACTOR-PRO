@@ -28,13 +28,34 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    - `DATABASE_URL=postgresql+psycopg2://...` para PostgreSQL gerenciado
    - `SECRET_KEY` e `JWT_SECRET_KEY` fortes e independentes
    - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD` e
-     `MAIL_DEFAULT_SENDER` para recuperacao de senha e envio de relatorios
+     `MAIL_DEFAULT_SENDER` para confirmação de cadastro, recuperação de senha e envio de relatórios
    - `FRONTEND_BASE_URL=https://seu-projeto.vercel.app` (ajuste para o dominio proprio)
    - `EXPOSE_RESET_TOKEN=false`
    - `BACKUP_SCHEDULER_ENABLED=false`
 
    O `wsgi.py` usa `/tmp` para a instancia, uploads e backups na Vercel, e desliga o
    agendador em thread. O frontend usa `/api` no mesmo dominio por padrao.
+
+   O Supabase fornece o banco de dados, mas não configura automaticamente o SMTP
+   usado pelo Flask. Configure essas variáveis com os dados de um provedor SMTP
+   contratado/validado (por exemplo, SMTP de uma caixa de e-mail própria) e defina
+   `FRONTEND_BASE_URL` para o domínio público HTTPS. Depois do deploy, o cadastro
+   envia um link de confirmação com validade de 24 horas.
+
+   Para enviar pela conta Gmail informada para o administrador, os valores são:
+
+   ```text
+   MAIL_SERVER=smtp.gmail.com
+   MAIL_PORT=587
+   MAIL_USE_TLS=true
+   MAIL_USERNAME=claudionorpeixinhoweb@gmail.com
+   MAIL_PASSWORD=<senha de app do Google>
+   MAIL_DEFAULT_SENDER=FACTOR PRO <claudionorpeixinhoweb@gmail.com>
+   ```
+
+   Gere uma senha de app na Conta Google com a verificação em duas etapas ativa;
+   não use a senha normal da conta. Cadastre-a somente no campo `MAIL_PASSWORD`
+   das variáveis de ambiente da Vercel, nunca no repositório ou no chat.
 
 6. Aplique migracoes e crie o administrador uma vez, com as variaveis de producao e
    uma conexao ao banco acessivel pelo terminal:
@@ -50,6 +71,11 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MASTER_ADMIN_EMAIL` e
    `MASTER_ADMIN_PASSWORD` antes de executar `seed`. Use senhas proprias. A Vercel nao
    executa migracoes nem seed automaticamente durante requests.
+
+   Se preferir inserir a conta inicial diretamente no SQL Editor do Supabase,
+   aplique primeiro as migrações e execute `deploy/supabase-admin.sql`. A senha
+   inicial é exigida para troca no primeiro acesso; execute o script apenas uma vez,
+   pois ele redefine a senha ao ser reexecutado.
 
 7. Publique e confira `/api/health` e uma rota interna do React, como `/login`.
 

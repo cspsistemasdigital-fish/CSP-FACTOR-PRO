@@ -129,7 +129,12 @@ def register():
         return validation_error(exc)
 
     if not mail_is_configured():
-        return error("Cadastro temporariamente indisponível: o envio de e-mail não está configurado.", 503)
+        return error(
+            "Cadastro temporariamente indisponível. Configure MAIL_SERVER, MAIL_PORT, "
+            "MAIL_USE_TLS, MAIL_USERNAME, MAIL_PASSWORD e MAIL_DEFAULT_SENDER nas "
+            "variáveis de ambiente do backend na Vercel.",
+            503,
+        )
 
     user = User.query.filter(db.func.lower(User.email) == email).first()
     if user and user.is_active:
