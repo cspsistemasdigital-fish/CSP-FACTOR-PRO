@@ -910,6 +910,8 @@ cspsistemasdigital-fish`).
   entrada `wsgi:app` e rewrites `/api/*` para o backend e catch-all para a SPA.
 - Dependencias Python da Vercel ficam apenas em `backend/requirements.txt`; nao manter
   `requirements.txt` na raiz com include `-r backend/requirements.txt` nem servico root.
+- Python da Vercel esta fixado em 3.12 nos `.python-version` da raiz e do backend,
+  compatível com o requisito do build Vercel.
 - Em Vercel, definir PostgreSQL, secrets e SMTP; migracoes e seed sao manuais. O
   processo de backup em thread deve ficar desligado em Functions.
 - O filesystem da Function e somente leitura, exceto `/tmp`, que e temporario. Uploads,

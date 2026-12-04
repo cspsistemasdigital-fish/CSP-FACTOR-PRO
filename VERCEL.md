@@ -20,7 +20,9 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    `backend/requirements.txt`; nao crie um `requirements.txt` na raiz usando
    `-r backend/requirements.txt`, pois o parser de requisitos da Vercel pode falhar
    ao processar esse include.
-4. Cadastre as variaveis de ambiente em Production e Preview:
+4. Use Python 3.12. Os arquivos `.python-version` da raiz e de `backend/` devem
+   permanecer alinhados com o requisito `==3.12.*` do build Flask.
+5. Cadastre as variaveis de ambiente em Production e Preview:
 
    - `FLASK_ENV=production`
    - `DATABASE_URL=postgresql+psycopg2://...` para PostgreSQL gerenciado
@@ -34,7 +36,7 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    O `wsgi.py` usa `/tmp` para a instancia, uploads e backups na Vercel, e desliga o
    agendador em thread. O frontend usa `/api` no mesmo dominio por padrao.
 
-5. Aplique migracoes e crie o administrador uma vez, com as variaveis de producao e
+6. Aplique migracoes e crie o administrador uma vez, com as variaveis de producao e
    uma conexao ao banco acessivel pelo terminal:
 
    ```powershell
@@ -49,7 +51,7 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    `MASTER_ADMIN_PASSWORD` antes de executar `seed`. Use senhas proprias. A Vercel nao
    executa migracoes nem seed automaticamente durante requests.
 
-6. Publique e confira `/api/health` e uma rota interna do React, como `/login`.
+7. Publique e confira `/api/health` e uma rota interna do React, como `/login`.
 
 ## Persistencia
 
