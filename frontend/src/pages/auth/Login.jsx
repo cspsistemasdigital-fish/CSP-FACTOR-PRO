@@ -47,7 +47,11 @@ export default function Login() {
     } catch (error) {
       const parsed = apiError(error)
       setErrors(parsed.errors || {})
-      setMessage(parsed.message)
+      setMessage(
+        parsed.status === 0 || parsed.status >= 500
+          ? 'O servidor ou banco de dados ainda não está disponível. Configure o PostgreSQL na Vercel e inicialize o administrador para entrar.'
+          : parsed.message,
+      )
     } finally {
       setLoading(false)
     }

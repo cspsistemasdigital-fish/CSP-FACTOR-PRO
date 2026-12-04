@@ -67,8 +67,7 @@ function RequireAuth() {
 }
 
 function RequireGuest() {
-  const { user, booting } = useAuth()
-  if (booting) return <BootScreen />
+  const { user } = useAuth()
   if (user) return <Navigate to={user.must_change_password ? '/trocar-senha' : '/dashboard'} replace />
   return <Outlet />
 }
