@@ -901,7 +901,20 @@ cspsistemasdigital-fish`).
 
 ---
 
-## 11. Regras de ouro (não violar)
+## 11. Deploy Cloudflare e Vercel
+
+- Cloudflare Workers publica apenas o frontend estatico. O build raiz usa o lockfile
+  do frontend; Wrangler publica `frontend/dist` conforme `wrangler.jsonc`. A API Flask
+  continua em host Python separado e requer `VITE_API_URL`/CORS.
+- Vercel usa `index.py` como entrada Flask, `requirements.txt` raiz para dependencias,
+  `vercel.json` para incluir o build React na Function e `public/` para assets CDN.
+- Em Vercel, definir PostgreSQL, secrets e SMTP; migracoes e seed sao manuais. O
+  processo de backup em thread deve ficar desligado em Functions.
+- O filesystem da Function e somente leitura, exceto `/tmp`, que e temporario. Uploads,
+  logo e backups ainda precisam de armazenamento persistente externo para uso duravel.
+- Procedimentos detalhados: `CLOUDFLARE.md` e `VERCEL.md`.
+
+## 12. Regras de ouro (não violar)
 
 1. **Nunca** calcular juros, descontos, taxas ou encargos automaticamente.
 2. **Nunca** inventar dados: módulos não construídos mostram `PendingModule`.

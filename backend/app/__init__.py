@@ -182,11 +182,11 @@ def _register_spa(app: Flask) -> None:
 
 
 def create_app(config_name: str | None = None) -> Flask:
-    app = Flask(
-        __name__,
-        instance_relative_config=True,
-        static_folder=None,
-    )
+    flask_options = {"instance_relative_config": True, "static_folder": None}
+    instance_path = os.getenv("FLASK_INSTANCE_PATH")
+    if instance_path:
+        flask_options["instance_path"] = str(Path(instance_path).resolve())
+    app = Flask(__name__, **flask_options)
     config_class = get_config(config_name)
     app.config.from_object(config_class)
 

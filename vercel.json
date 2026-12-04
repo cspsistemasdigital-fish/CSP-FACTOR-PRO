@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "buildCommand": "npm run build:vercel",
+  "functions": {
+    "index.py": {
+      "includeFiles": "frontend/dist/**",
+      "excludeFiles": "{backend/tests/**,backend/instance/**,frontend/node_modules/**,frontend/src/**}"
+    }
+  }
+}

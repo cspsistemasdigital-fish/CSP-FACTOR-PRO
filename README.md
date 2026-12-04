@@ -317,6 +317,10 @@ AGENTS.md   Memória técnica do projeto (leia antes de contribuir)
 
 ## Produção (resumo)
 
+Guias de publicação específicos: [Cloudflare Workers](CLOUDFLARE.md) e
+[Vercel com frontend React e API Flask](VERCEL.md). O Cloudflare hospeda apenas
+o frontend; a Vercel usa uma Function Python para o Flask e assets estáticos na CDN.
+
 1. Configure `backend/.env` com `FLASK_ENV=production`, `DATABASE_URL` PostgreSQL,
    `SECRET_KEY`/`JWT_SECRET_KEY` fortes, `FRONTEND_BASE_URL` público e o SMTP
    (`MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
