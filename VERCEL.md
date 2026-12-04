@@ -23,7 +23,6 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
 4. Use Python 3.12. Os arquivos `.python-version` da raiz e de `backend/` devem
    permanecer alinhados com o requisito `==3.12.*` do build Flask.
 5. Cadastre as variaveis de ambiente em Production e Preview:
-
    - `FLASK_ENV=production`
    - `DATABASE_URL=postgresql+psycopg2://...` para PostgreSQL gerenciado
    - `SECRET_KEY` e `JWT_SECRET_KEY` fortes e independentes
