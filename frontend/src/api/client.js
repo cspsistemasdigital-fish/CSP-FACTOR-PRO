@@ -1,11 +1,13 @@
 import axios from 'axios'
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
+
 let accessToken = null
 let handlers = { onRefreshed: null, onLost: null }
 let refreshPromise = null
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   timeout: 30000,
   withCredentials: true,
 })
@@ -28,7 +30,7 @@ api.interceptors.request.use((config) => {
 async function refreshAccessToken() {
   if (!refreshPromise) {
     refreshPromise = axios
-      .post('/api/auth/refresh', null, { withCredentials: true, timeout: 20000 })
+      .post(`${API_BASE_URL}/auth/refresh`, null, { withCredentials: true, timeout: 20000 })
       .then((response) => {
         const data = response.data
         setAccessToken(data.access_token)

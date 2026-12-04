@@ -2,7 +2,6 @@
   "name": "factor-pro-cloudflare-build",
   "private": true,
   "scripts": {
-    "build:cloudflare": "npm --prefix frontend ci && npm --prefix frontend run build",
-    "deploy:cloudflare": "npm run build:cloudflare && npx --yes wrangler@4.171.0 deploy"
+    "build:cloudflare": "npm --prefix frontend ci && npm --prefix frontend run build"
   }
 }
