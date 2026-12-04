@@ -32,7 +32,6 @@ backend/instance/uploads/
 # --- Node / frontend ----------------------------------------------------------
 node_modules/
 frontend/dist/
-/public/
 .vite/
 npm-debug.log*
 yarn-debug.log*

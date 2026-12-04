@@ -1,11 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "flask",
-  "buildCommand": "npm run build:vercel",
-  "functions": {
-    "index.py": {
-      "includeFiles": "frontend/dist/**",
-      "excludeFiles": "{backend/tests/**,backend/instance/**,frontend/node_modules/**,frontend/src/**}"
+  "services": {
+    "backend": {
+      "root": "backend/",
+      "framework": "flask",
+      "entrypoint": "wsgi:app"
+    },
+    "frontend": {
+      "root": "frontend/",
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
 }

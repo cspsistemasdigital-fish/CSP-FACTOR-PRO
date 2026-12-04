@@ -4,8 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "build:cloudflare": "npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build",
-    "deploy:cloudflare": "npm run build:cloudflare && npx --yes wrangler@4.171.0 deploy",
-    "build:vercel": "npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build && node scripts/prepare-vercel-assets.mjs"
+    "deploy:cloudflare": "npm run build:cloudflare && npx --yes wrangler@4.171.0 deploy"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"

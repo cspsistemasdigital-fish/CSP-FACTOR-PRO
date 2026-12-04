@@ -906,8 +906,10 @@ cspsistemasdigital-fish`).
 - Cloudflare Workers publica apenas o frontend estatico. O build raiz usa o lockfile
   do frontend; Wrangler publica `frontend/dist` conforme `wrangler.jsonc`. A API Flask
   continua em host Python separado e requer `VITE_API_URL`/CORS.
-- Vercel usa `index.py` como entrada Flask, `requirements.txt` raiz para dependencias,
-  `vercel.json` para incluir o build React na Function e `public/` para assets CDN.
+- Vercel usa `vercel.json` com Services: frontend Vite e backend Flask em `backend/`,
+  entrada `wsgi:app` e rewrites `/api/*` para o backend e catch-all para a SPA.
+- Dependencias Python da Vercel ficam apenas em `backend/requirements.txt`; nao manter
+  `requirements.txt` na raiz com include `-r backend/requirements.txt` nem servico root.
 - Em Vercel, definir PostgreSQL, secrets e SMTP; migracoes e seed sao manuais. O
   processo de backup em thread deve ficar desligado em Functions.
 - O filesystem da Function e somente leitura, exceto `/tmp`, que e temporario. Uploads,
