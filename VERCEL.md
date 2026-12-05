@@ -32,11 +32,18 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    - `EXPOSE_RESET_TOKEN=false`
    - `BACKUP_SCHEDULER_ENABLED=false`
 
-   A integração Supabase/Vercel também sincroniza `POSTGRES_URL_NON_POOLING`,
-   `POSTGRES_URL` e `POSTGRES_PRISMA_URL`. O backend reconhece esses nomes e, na
-   Vercel, prioriza `POSTGRES_URL_NON_POOLING` (Session Pooler IPv4) sobre uma
-   `DATABASE_URL` antiga. Confirme que a conexão está disponível no ambiente
-   **Production** e faça um novo deploy para a Function receber as variáveis.
+   A integração Supabase/Vercel sincroniza `POSTGRES_URL`,
+   `POSTGRES_PRISMA_URL` e `POSTGRES_URL_NON_POOLING`. O backend usa primeiro
+   `POSTGRES_URL` na Vercel, que é a conexão agrupada indicada para as Functions;
+   `POSTGRES_PRISMA_URL` e a URL sem pool ficam como alternativas. Variáveis da
+   integração têm precedência sobre uma `DATABASE_URL` antiga. Confirme que a
+   integração está conectada ao projeto Vercel correto e que as variáveis estão
+   habilitadas em **Production**. Depois de alterá-las, faça um novo deploy.
+
+   Se configurar manualmente, use a URL de conexão PostgreSQL fornecida pelo
+   Supabase/Vercel em `POSTGRES_URL` (não use a chave `SUPABASE_PUBLISHABLE_KEY` nem
+   `SUPABASE_SECRET_KEY` como URL de banco). Não coloque connection strings ou senhas
+   no código, no Git ou em mensagens; cadastre-as como variáveis secretas na Vercel.
 
    O `wsgi.py` usa `/tmp` para a instancia, uploads e backups na Vercel, e desliga o
    agendador em thread. O frontend usa `/api` no mesmo dominio por padrao.
@@ -63,11 +70,21 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    das variáveis de ambiente da Vercel, nunca no repositório ou no chat.
 
 6. Aplique primeiro todas as migrações ao Supabase usando uma conexão ao banco
-   acessível pelo terminal. Na raiz do repositório, execute o script; ele já usa o
-   host Session Pooler IPv4 informado e pedirá somente a senha do banco com entrada oculta.
+   acessível pelo terminal. Na raiz do repositório, execute o script; ele usa o
+   Session Pooler do projeto e pedirá somente a senha do banco com entrada oculta.
    Se copiar outra connection string de **Supabase > Connect**, defina-a em
    `DATABASE_URL` antes de executar. A chave `sb_publishable_...` é para APIs públicas
    do cliente, não é uma URL nem uma credencial para migrar diretamente o PostgreSQL.
+    **Não execute `supabase_schema.sql` para este backend Flask.** Esse arquivo cria
+    uma estrutura alternativa com Supabase Auth (`profiles`, chaves UUID e RLS),
+    incompatível com as tabelas e migrações Alembic usadas pelo Flask (`users`, IDs
+    inteiros e Flask-JWT). Se esse SQL já foi executado, pare aqui e confira o schema
+    existente antes de tentar novas migrações; não apague tabelas nem use `stamp`.
+    Se o banco estiver vazio, confira os contadores e use primeiro
+    `deploy/reset-supabase-flask-schema.sql`; ele aborta se detectar qualquer dado ou
+    indício de migrações Flask já iniciadas. O script remove as quatro políticas
+    `factorpro_storage_*` que dependem das funções antigas, mas preserva o bucket e os
+    arquivos do Storage. Só depois execute o script de migração.
    O script muda para `backend/` antes de invocar
    Flask-Migrate. Isso faz o comando encontrar `backend/migrations` e usa a
    configuração local de desenvolvimento, sem exigir SMTP para migrar:
@@ -82,11 +99,11 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    de migração ainda não foi aplicada; não crie apenas `users` manualmente, pois o
    restante das tabelas também é necessário para a aplicação.
 
-   Atenção: o host direto informado antes continha o projeto `vfvodgyiupybsxayhcui`,
-   mas os dados do Session Pooler informados depois identificam `mjbflorfedrcegmrnguw`.
-   São projetos diferentes. O script usa agora o Session Pooler mais recente. Confirme
-   que esse é o projeto correto e configure a `DATABASE_URL` do backend na Vercel para
-   esse mesmo banco; não misture connection strings dos dois projetos.
+   O projeto Supabase atualmente indicado é `mhcwqeymizxkcbrwslyx`; o Session Pooler
+   confirmado pelo usuário é `aws-0-sa-east-1.pooler.supabase.com:5432`, usuário
+   `postgres.mhcwqeymizxkcbrwslyx`. O script usa esses dados, valida o project ref e
+   solicita a senha em entrada oculta. Confirme que a Vercel e a migração apontam para
+   o mesmo projeto.
 
    Alternativamente, após configurar todos os secrets de produção incluindo SMTP,
    use `FLASK_ENV=production` e execute `flask db upgrade` seguido de `flask seed`:

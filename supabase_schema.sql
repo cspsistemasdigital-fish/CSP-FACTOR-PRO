@@ -1,5 +1,8 @@
--- FACTOR PRO - schema base para Supabase (PostgreSQL)
--- Execute uma vez no SQL Editor de um projeto Supabase NOVO.
+-- ATENCAO: este e um schema alternativo baseado em Supabase Auth/RLS.
+-- Ele e INCOMPATIVEL com o backend Flask deste repositorio, que usa Flask-JWT,
+-- public.users, IDs inteiros e as migracoes em backend/migrations.
+-- Nao execute este arquivo no banco usado pelo deploy Flask. Para esse deploy,
+-- aplique somente as migracoes com deploy/migrate-supabase.ps1.
 -- Este script nao importa dados existentes nem substitui as chamadas Flask do app.
 -- A senha da conta fica em auth.users; nunca crie password_hash no schema publico.
 

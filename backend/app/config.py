@@ -21,14 +21,14 @@ def _bool(name: str, default: bool = False) -> bool:
 
 def _database_uri() -> str:
     # The Supabase/Vercel integration provides POSTGRES_URL_* variables rather
-    # than DATABASE_URL. Prefer its session-pooler URL on Vercel (IPv4 and
-    # suitable for the Flask Function); keep DATABASE_URL as the local/custom
-    # deployment override elsewhere.
+    # than DATABASE_URL. Prefer POSTGRES_URL in Vercel Functions: the integration
+    # supplies its pooled connection there. Keep the direct/non-pooling URL as a
+    # fallback for migrations and environments that do not provide the pooler.
     if os.getenv("VERCEL") == "1":
         variable_names = (
-            "POSTGRES_URL_NON_POOLING",
             "POSTGRES_URL",
             "POSTGRES_PRISMA_URL",
+            "POSTGRES_URL_NON_POOLING",
             "DATABASE_URL",
         )
     else:

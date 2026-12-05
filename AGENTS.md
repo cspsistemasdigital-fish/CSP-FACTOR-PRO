@@ -4,7 +4,7 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Supabase com Vercel**. O Flask reconhece `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` e `POSTGRES_PRISMA_URL` sincronizados pela integração Vercel, priorizando Session Pooler no runtime; migrar schema e criar usuário admin continuam passos manuais. `/cadastre-se` cria conta como VIEWER inativa; link de confirmação de uso único, válido 24h, ativa o usuário. Configurar SMTP + `FRONTEND_BASE_URL` para habilitar cadastro por e-mail. Use `deploy/migrate-supabase.ps1` da raiz para aplicar migrações e, depois, `deploy/supabase-admin.sql` para criar o admin inicial. Confirmar projeto do pooler `mjbflorfedrcegmrnguw`, pois a URL direta anterior apontava para outro ref. `flask seed` também cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed.
+Última atualização: **Supabase com Vercel**. Projeto Supabase confirmado pelo usuário: `mhcwqeymizxkcbrwslyx`. Session Pooler confirmado: `aws-0-sa-east-1.pooler.supabase.com:5432`, usuário `postgres.mhcwqeymizxkcbrwslyx`. Na Vercel o Flask prioriza `POSTGRES_URL` (conexão agrupada da integração), depois `POSTGRES_PRISMA_URL` e `POSTGRES_URL_NON_POOLING`; em outros ambientes mantém `DATABASE_URL` como primeira opção. O schema alternativo Supabase Auth/RLS foi removido; usuário confirmou que `profiles`, `audit_logs`, `users` e `alembic_version` estão todos ausentes. Próximo passo: executar `deploy/migrate-supabase.ps1` e confirmar revisão `4e6f8a1b2c3d`; depois executar `deploy/supabase-admin.sql`. A senha foi aceita no pooler na segunda tentativa. O script de limpeza aborta se detectar dados, `public.users` ou `alembic_version`; também remove as políticas `factorpro_storage_*` dependentes das funções antigas, preservando bucket e arquivos. `/cadastre-se` cria conta como VIEWER inativa; link de confirmação de uso único, válido 24h, ativa o usuário. Configurar SMTP + `FRONTEND_BASE_URL` para habilitar cadastro por e-mail. O script de migração usa o host informado, valida o project ref e solicita a senha do banco em entrada oculta. `flask seed` também cria `claudionorpeixinhoweb@gmail.com` como ADMIN, com senha local `@Pitico`; em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed.
 
 ---
 
@@ -77,6 +77,8 @@ FACTOR PRO/
 ├── Dockerfile                 ← build do PWA + runtime Flask/Gunicorn
 ├── render.yaml                ← Blueprint do serviço gratuito Render
 ├── deploy/render-start.sh     ← migrações, seed idempotente e inicialização WSGI
+├── deploy/migrate-supabase.ps1 / reset-supabase-flask-schema.sql / supabase-admin.sql
+│                               ← conexão, limpeza protegida do schema vazio e admin inicial
 ├── README.md                  ← como instalar e rodar
 ├── PROGRESSO.md               ← memo de retomada das etapas concluídas (até Etapa 7; Etapa 8 neste arquivo)
 ├── .gitignore
@@ -914,10 +916,10 @@ cspsistemasdigital-fish`).
   compatível com o requisito do build Vercel.
 - Em Vercel, definir PostgreSQL, secrets e SMTP; migracoes e seed sao manuais. O
   processo de backup em thread deve ficar desligado em Functions.
-- A integração Supabase/Vercel fornece `POSTGRES_URL_NON_POOLING`, `POSTGRES_URL` e
-  `POSTGRES_PRISMA_URL`; o backend reconhece esses nomes automaticamente e prioriza
-  `POSTGRES_URL_NON_POOLING` na Function Vercel. Variáveis da integração têm
-  precedência sobre `DATABASE_URL` nessa plataforma.
+- A integração Supabase/Vercel fornece `POSTGRES_URL`, `POSTGRES_PRISMA_URL` e
+  `POSTGRES_URL_NON_POOLING`; o backend prioriza `POSTGRES_URL` nas Functions, com
+  as demais como fallback. Essas variáveis têm precedência sobre `DATABASE_URL` na
+  Vercel. Após configurar ou alterar variáveis na Vercel, é necessário novo deploy.
 - O cadastro público (`/cadastre-se`) só ativa o perfil VIEWER após confirmação
   por e-mail; configurar `FRONTEND_BASE_URL` para o domínio HTTPS da Vercel e
   aplicar a migração `4e6f8a1b2c3d_email_verification_tokens.py` antes de habilitar.

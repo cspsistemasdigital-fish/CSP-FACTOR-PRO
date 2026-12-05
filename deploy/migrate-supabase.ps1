@@ -1,16 +1,12 @@
 $ErrorActionPreference = "Stop"
 
+$expectedProjectRef = "mhcwqeymizxkcbrwslyx"
 $connectionTemplate = $env:DATABASE_URL
-# Ignore the earlier direct endpoint: it failed DNS resolution and may also
-# target a different project. Use the shared session pooler details supplied later.
-if ($connectionTemplate -and $connectionTemplate.Contains("@db.vfvodgyiupybsxayhcui.supabase.co:5432/postgres")) {
-    $connectionTemplate = $null
-}
 if ($connectionTemplate -and $connectionTemplate -match '://\.\.\.') {
     $connectionTemplate = $null
 }
 if ([string]::IsNullOrWhiteSpace($connectionTemplate)) {
-    $connectionTemplate = "postgresql://postgres.mjbflorfedrcegmrnguw:[YOUR-DATABASE-PASSWORD]@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    $connectionTemplate = "postgresql://postgres.mhcwqeymizxkcbrwslyx:[YOUR-DATABASE-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
 }
 
 if ($connectionTemplate.Contains("[YOUR-DATABASE-PASSWORD]")) {
@@ -28,6 +24,9 @@ if ($connectionTemplate.Contains("[YOUR-DATABASE-PASSWORD]")) {
 
 if ($connectionTemplate -notmatch '^postgresql(\+psycopg2)?://') {
     throw "DATABASE_URL inválida. Use a connection string PostgreSQL copiada em Supabase > Connect; a chave sb_publishable_... não é uma URL de banco."
+}
+if (-not $connectionTemplate.Contains($expectedProjectRef)) {
+    throw "A URI não identifica o projeto Supabase esperado ($expectedProjectRef). Confira Supabase > Connect; nenhuma migração foi executada."
 }
 if ($connectionTemplate -match '://\.\.\.' -or $connectionTemplate.Contains("[YOUR-DATABASE-PASSWORD]")) {
     throw "DATABASE_URL ainda contém '...'. Substitua pelos dados reais de conexão do Supabase."
@@ -47,7 +46,7 @@ if (-not (Test-Path -LiteralPath $python)) {
 # The migration folder is relative to the backend working directory. Development
 # config is used locally so SMTP secrets are not needed just to apply migrations.
 $env:FLASK_ENV = "development"
-Write-Host "Conectando ao Supabase pelo Session Pooler: aws-2-us-east-1.pooler.supabase.com:5432 (projeto mjbflorfedrcegmrnguw)."
+Write-Host "Conectando ao Supabase pelo Session Pooler do projeto $expectedProjectRef."
 Push-Location $backendDir
 try {
     & $python -m flask --app wsgi:app db upgrade
