@@ -5,6 +5,7 @@ Environment driven. Development uses SQLite; production must use PostgreSQL.
 import os
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from dotenv import load_dotenv
 
@@ -28,8 +29,11 @@ def _database_uri() -> str:
     if is_vercel:
         variable_names = (
             "POSTGRES_URL",
+            "SUPABASE_POSTGRES_URL",
             "POSTGRES_PRISMA_URL",
+            "SUPABASE_POSTGRES_PRISMA_URL",
             "POSTGRES_URL_NON_POOLING",
+            "SUPABASE_POSTGRES_URL_NON_POOLING",
             "DATABASE_URL",
         )
     else:
@@ -66,6 +70,17 @@ def _database_uri() -> str:
         url = "postgresql+psycopg2://" + url[len("postgres://"):]
     elif url.startswith("postgresql://"):
         url = "postgresql+psycopg2://" + url[len("postgresql://"):]
+
+    # The Supabase integration's Prisma URL can carry `pgbouncer=true`, which is
+    # a Prisma client switch and is not a libpq/psycopg2 connection option.
+    if url.startswith(("postgresql+psycopg2://", "postgresql://", "postgres://")):
+        parts = urlsplit(url)
+        query = "&".join(
+            parameter
+            for parameter in parts.query.split("&")
+            if parameter.partition("=")[0].lower() != "pgbouncer"
+        )
+        url = urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
 
     # Make relative SQLite paths deterministic (always inside the backend folder).
     if url.startswith("sqlite:///") and not url.startswith("sqlite:////"):

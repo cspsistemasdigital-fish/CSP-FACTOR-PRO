@@ -39,6 +39,10 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    integração têm precedência sobre uma `DATABASE_URL` antiga. Confirme que a
    integração está conectada ao projeto Vercel correto e que as variáveis estão
    habilitadas em **Production**. Depois de alterá-las, faça um novo deploy.
+   Se a conexão da integração estiver com prefixo customizado, o backend também
+   reconhece `SUPABASE_POSTGRES_URL`, `SUPABASE_POSTGRES_PRISMA_URL` e
+   `SUPABASE_POSTGRES_URL_NON_POOLING`. Na URL Prisma, remove o parâmetro
+   `pgbouncer=true`, que não é uma opção do driver psycopg2.
 
    Se configurar manualmente, use a URL de conexão PostgreSQL fornecida pelo
    Supabase/Vercel em `POSTGRES_URL` (não use a chave `SUPABASE_PUBLISHABLE_KEY` nem
