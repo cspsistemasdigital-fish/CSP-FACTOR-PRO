@@ -5,7 +5,7 @@ Environment driven. Development uses SQLite; production must use PostgreSQL.
 import os
 from datetime import timedelta
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from dotenv import load_dotenv
 
@@ -71,14 +71,21 @@ def _database_uri() -> str:
     elif url.startswith("postgresql://"):
         url = "postgresql+psycopg2://" + url[len("postgresql://"):]
 
-    # The Supabase integration's Prisma URL can carry `pgbouncer=true`, which is
-    # a Prisma client switch and is not a libpq/psycopg2 connection option.
+    # Supabase/Vercel integration URLs can carry client-specific parameters
+    # (for example `pgbouncer=true`) that libpq/psycopg2 does not understand.
+    # Keep only documented libpq connection parameters so integration metadata
+    # cannot turn a valid PostgreSQL URL into an invalid DSN.
     if url.startswith(("postgresql+psycopg2://", "postgresql://", "postgres://")):
         parts = urlsplit(url)
-        query = "&".join(
-            parameter
-            for parameter in parts.query.split("&")
-            if parameter.partition("=")[0].lower() != "pgbouncer"
+        libpq_options = {
+            "application_name", "channel_binding", "connect_timeout", "options", "sslmode",
+        }
+        query = urlencode(
+            [
+                (key, value)
+                for key, value in parse_qsl(parts.query, keep_blank_values=True)
+                if key.lower() in libpq_options
+            ]
         )
         url = urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
 
