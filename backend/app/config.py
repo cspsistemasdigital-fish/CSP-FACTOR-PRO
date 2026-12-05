@@ -24,7 +24,8 @@ def _database_uri() -> str:
     # than DATABASE_URL. Prefer POSTGRES_URL in Vercel Functions: the integration
     # supplies its pooled connection there. Keep the direct/non-pooling URL as a
     # fallback for migrations and environments that do not provide the pooler.
-    if os.getenv("VERCEL") == "1":
+    is_vercel = os.getenv("VERCEL") == "1"
+    if is_vercel:
         variable_names = (
             "POSTGRES_URL",
             "POSTGRES_PRISMA_URL",
@@ -46,10 +47,19 @@ def _database_uri() -> str:
             continue
         if "[your-database-password]" in candidate.lower() or "://..." in candidate:
             continue
-        if candidate.startswith(("postgresql://", "postgresql+psycopg2://", "postgres://", "sqlite:///")):
+        postgres_prefixes = ("postgresql://", "postgresql+psycopg2://", "postgres://")
+        if candidate.startswith(postgres_prefixes) or (
+            not is_vercel and candidate.startswith("sqlite:///")
+        ):
             url = candidate
             break
     if url is None:
+        if is_vercel:
+            raise RuntimeError(
+                "Vercel exige uma URL PostgreSQL. Configure POSTGRES_URL (ou "
+                "POSTGRES_PRISMA_URL/POSTGRES_URL_NON_POOLING) nas variáveis "
+                "Production do serviço backend. SQLite não é suportado na Vercel."
+            )
         url = "sqlite:///instance/factorpro.db"
 
     if url.startswith("postgres://"):
