@@ -150,8 +150,16 @@ def _deliver_smtp_message(message: EmailMessage) -> None:
     host = current_app.config["MAIL_SERVER"]
     port = int(current_app.config.get("MAIL_PORT", 587))
     timeout = max(10, int(current_app.config.get("MAIL_TIMEOUT_SECONDS", 30)))
-    use_ssl = bool(current_app.config.get("MAIL_USE_SSL")) or port == 465
-    use_tls = bool(current_app.config.get("MAIL_USE_TLS", True)) and not use_ssl
+    gmail_host = host.lower().rstrip(".") in {"smtp.gmail.com", "smtp.googlemail.com"}
+    if gmail_host and port in {465, 587}:
+        # Gmail requires implicit SSL on 465 and STARTTLS on 587. Do not let a
+        # stale or mistyped environment flag cause AUTH to run before TLS.
+        use_ssl = port == 465
+        use_tls = port == 587
+    else:
+        use_ssl = bool(current_app.config.get("MAIL_USE_SSL")) or port == 465
+        use_tls = bool(current_app.config.get("MAIL_USE_TLS", True)) and not use_ssl
+    tls_mode = "SSL implícito" if use_ssl else "STARTTLS" if use_tls else "sem TLS"
 
     for attempt in range(2):
         stage = "conexão"
@@ -187,7 +195,8 @@ def _deliver_smtp_message(message: EmailMessage) -> None:
                 continue
             if stage == "autenticação":
                 raise RuntimeError(
-                    f"O servidor SMTP {host}:{port} encerrou a conexão durante a autenticação. "
+                    f"O servidor SMTP {host}:{port} encerrou a conexão durante a autenticação "
+                    f"(modo {tls_mode}). "
                     "Confira MAIL_USERNAME, MAIL_PASSWORD e o modo TLS/SSL. Para Gmail, use "
                     "smtp.gmail.com:587 com STARTTLS ou :465 com SSL e uma senha de app."
                 ) from exc
