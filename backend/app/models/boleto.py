@@ -75,7 +75,7 @@ class Boleto(TimestampMixin, SoftDeleteMixin, db.Model):
             "bank": self.bank,
             "client_id": self.client_id,
             "client": (
-                {"id": self.client.id, "code": self.client.code, "name": self.client.name}
+                {"id": self.client.id, "code": self.client.code, "name": self.client.name, "phone": self.client.phone, "whatsapp": self.client.whatsapp}
                 if self.client
                 else None
             ),

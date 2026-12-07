@@ -1,17 +1,74 @@
 """Global alerts shown whenever the application is opened.
 
-Only *comparisons* are derived here (due date < today). No interest, discount
-or charge is calculated: amounts come straight from the informed net values.
+Only due-date comparisons are derived here. No interest, discount or charge is
+calculated: amounts come straight from the informed net values and installments.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from ..models.base import iso, utcnow
 from .clients import exposure_map, overdue_client_ids
 
 
 def build_alerts() -> dict:
+    from ..models import Boleto, Cheque, DocumentStatus, Installment, Loan, LoanStatus
+
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    due_today: list[dict] = []
+    for model, kind, label, amount_field, path in (
+        (Cheque, "CHEQUE", "Cheque", "net_amount", "cheques"),
+        (Boleto, "BOLETO", "Boleto", "net_amount", "boletos"),
+    ):
+        records = (
+            model.query.filter(
+                model.is_deleted.is_(False),
+                model.status.in_(DocumentStatus.PENDING),
+                model.due_date == today,
+            )
+            .order_by(model.due_date, model.id)
+            .all()
+        )
+        for record in records:
+            due_today.append({
+                "kind": kind,
+                "label": label,
+                "code": record.code,
+                "client_name": record.client.name if record.client else "Cliente não informado",
+                "phone": (record.client.phone or record.client.whatsapp) if record.client else None,
+                "due_date": record.due_date.isoformat(),
+                "amount": float(getattr(record, amount_field) or 0),
+                "url": f"/{path}/{record.id}",
+            })
+
+    installments = (
+        Installment.query.join(Loan)
+        .filter(
+            Installment.is_deleted.is_(False),
+            Installment.status.in_(DocumentStatus.PENDING),
+            Installment.due_date == today,
+            Loan.is_deleted.is_(False),
+            Loan.status == LoanStatus.OPEN,
+        )
+        .order_by(Installment.due_date, Installment.id)
+        .all()
+    )
+    for installment in installments:
+        loan = installment.loan
+        due_today.append({
+            "kind": "EMPRESTIMO",
+            "label": f"Empréstimo · parcela {installment.number}",
+            "code": loan.code,
+            "client_name": loan.client.name if loan.client else "Cliente não informado",
+            "phone": (loan.client.phone or loan.client.whatsapp) if loan.client else None,
+            "due_date": installment.due_date.isoformat(),
+            "amount": float(installment.amount or 0),
+            "url": f"/emprestimos/{loan.id}",
+        })
+    due_today.sort(key=lambda item: (item["client_name"].casefold(), item["kind"], item["code"]))
+
     ids = overdue_client_ids()
     items: list[dict] = []
     total = Decimal("0.00")
@@ -63,6 +120,8 @@ def build_alerts() -> dict:
         headline = "Nenhum item vencido no momento."
 
     return {
+        "due_today": due_today,
+        "due_today_count": len(due_today),
         "items": items,
         "client_count": len(items),
         "document_count": document_count,

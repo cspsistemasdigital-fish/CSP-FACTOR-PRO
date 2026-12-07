@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { clientsApi, loansApi } from '../../api'
+import { clientsApi, loansApi, quickEntriesApi } from '../../api'
 import { apiError } from '../../api/client'
 import { useToast } from '../../context/ToastContext'
 import PageHeader from '../../components/ui/PageHeader'
@@ -121,6 +121,7 @@ export default function EmprestimoForm() {
   const toast = useToast()
   const [searchParams] = useSearchParams()
   const preClient = searchParams.get('cliente')
+  const quickEntry = location.state?.quickEntry
 
   const [form, setForm] = useState(EMPTY_FORM)
   const [config, setConfig] = useState(EMPTY_CONFIG)
@@ -145,6 +146,17 @@ export default function EmprestimoForm() {
   }, [location.state, preClient])
 
   useEffect(() => {
+    if (editing || !quickEntry) return
+    const amount = String(quickEntry.amount ?? '')
+    const loanDate = quickEntry.entry_date || todayISO()
+    setForm((current) => ({ ...current, loan_date: loanDate, loan_amount: amount }))
+    const nextConfig = { ...EMPTY_CONFIG }
+    setConfig(nextConfig)
+    setInstallments(buildSchedule(amount, nextConfig))
+    setScheduleTouched(false)
+  }, [editing, quickEntry])
+
+  useEffect(() => {
     let active = true
     ;(async () => {
       if (!editing) {
@@ -152,6 +164,16 @@ export default function EmprestimoForm() {
           try {
             const { data } = await clientsApi.get(preClient)
             if (active) setClientInfo({ ...data.item, available_limit: data.item.summary?.available_limit })
+          } catch {
+            /* o usuário pode selecionar outro cliente */
+          }
+        } else if (quickEntry?.client_id) {
+          try {
+            const { data } = await clientsApi.get(quickEntry.client_id)
+            if (active) {
+              setClientInfo({ ...data.item, available_limit: data.item.summary?.available_limit })
+              setForm((current) => ({ ...current, client_id: quickEntry.client_id }))
+            }
           } catch {
             /* o usuário pode selecionar outro cliente */
           }
@@ -194,7 +216,7 @@ export default function EmprestimoForm() {
     return () => {
       active = false
     }
-  }, [editing, id, preClient])
+  }, [editing, id, preClient, quickEntry?.id, quickEntry?.client_id])
 
   useEffect(() => {
     if (editing || scheduleTouched) return
@@ -380,6 +402,10 @@ export default function EmprestimoForm() {
       const response = editing
         ? await loansApi.update(id, payload)
         : await loansApi.create(payload)
+      if (!editing && quickEntry?.id) {
+        try { await quickEntriesApi.complete(quickEntry.id, response.data.item.id) }
+        catch { toast.warning('Cadastro salvo', 'Não foi possível remover o rascunho da fila de Acesso Rápido.') }
+      }
       toast.success(editing ? 'Empréstimo atualizado' : 'Empréstimo registrado', response.data.message)
       ;(response.data.warnings || []).forEach((warning) => {
         toast.warning('Confira os valores informados', warning)
@@ -454,6 +480,8 @@ export default function EmprestimoForm() {
           <i className="bi bi-exclamation-octagon-fill" /> {message}
         </div>
       )}
+
+      {quickEntry && !quickEntry.client_id && <div className="alert alert-info fp-alert"><i className="bi bi-info-circle" /> O cliente ficou salvo como nome provisório. Selecione ou cadastre o cliente real antes de concluir o empréstimo.</div>}
 
       <form id="loan-form" onSubmit={submit} className="form-layout" noValidate>
         <div className="form-main">

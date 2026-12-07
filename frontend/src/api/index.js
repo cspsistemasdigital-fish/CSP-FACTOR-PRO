@@ -27,6 +27,13 @@ export const alertsApi = {
   list: () => api.get('/alerts'),
 }
 
+export const quickEntriesApi = {
+  list: () => api.get('/quick-entries'),
+  create: (payload) => api.post('/quick-entries', payload),
+  complete: (id, entity_id) => api.patch(`/quick-entries/${id}/complete`, { entity_id }),
+  remove: (id) => api.delete(`/quick-entries/${id}`),
+}
+
 export const clientsApi = {
   list: (params) => api.get('/clients', { params }),
   options: (search, onlyActive = true) =>

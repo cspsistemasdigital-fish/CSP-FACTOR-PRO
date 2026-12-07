@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from io import BytesIO
 
-from flask import Blueprint, abort, g, jsonify, request, send_file
+from flask import Blueprint, abort, current_app, g, jsonify, request, send_file
 
 from ..models import AuditAction
 from ..services.audit import log_action
@@ -34,6 +34,7 @@ def export_list_xlsx(resource: str):
     if spec is None:  # pragma: no cover - guarded by RESOURCE_LABELS
         abort(404)
 
+    spec["link_base"] = (current_app.config.get("FRONTEND_BASE_URL") or request.host_url).rstrip("/")
     company = get_company_settings()
     payload = render_list_xlsx(spec, RESOURCE_LABELS[resource], company)
     log_action(

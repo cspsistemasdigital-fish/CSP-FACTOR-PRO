@@ -13,6 +13,9 @@ Diagnóstico Vercel mais recente (05/12): após configurar as secrets, `/api/hea
 - Em telas de celular, os filtros das listagens, dashboard, relatórios, auditoria e seleção de títulos no recebimento ficam recolhidos em um botão “Filtros”; em telas maiores permanecem visíveis.
 - O atendente virtual fecha após abrir a página solicitada por texto, voz ou atalho.
 - A compilação de frontend não pôde ser validada nesta sessão: esbuild reportou acesso negado ao diretório pai `../../../..`.
+- Formulários de cheque e boleto aceitam foto/galeria antes de salvar; no Excel, a coluna de ficha/imagens abre o registro com cliente, telefone, vencimento e fotos.
+- `Acesso Rápido` usa a tabela `quick_entries` e a migração `7d3a2b1c9e40`: rascunhos guardam tipo, cliente opcional, valor e data; completar cria o registro normal e marca o rascunho concluído. Nome sem cliente cadastrado permanece como texto provisório, sem documento fictício.
+- `/api/alerts` também devolve vencimentos de hoje de cheques, boletos e parcelas de empréstimo; `GlobalAlerts` permite fechar o painel inteiro e reabri-lo pelo sino.
 
 ---
 
@@ -332,6 +335,7 @@ Dashboard autenticado em `/dashboard`.
 | **list exports**  | `GET /export/<resource>/xlsx` · `GET /export/resources` — resource: `clients`, `cheques`, `boletos`, `operations`, `receipts`, `loans` (todos os autenticados) e `users`, `audit` (ADMIN); mesmos filtros da listagem, sem paginação                                                                                                          |
 | **dashboard**     | `GET /summary` (filtros: date_from, date_to, client_id)                                                                                                                                                                                                                                                                                       |
 | **alerts**        | `GET /alerts` (autenticado) — clientes inadimplentes, títulos e parcelas de empréstimo vencidos e total em atraso; apenas informativo                                                                                                                                                                                                           |
+| **quick entries** | `GET/POST /` `PATCH /<id>/complete` `DELETE /<id>` (ADMIN/OPERATOR para gravar, concluir e remover) — rascunhos compartilhados de cheque, boleto e empréstimo, fora dos totais até o cadastro completo                                                                                                                                             |
 | **agenda**        | `GET /?start=AAAA-MM-DD&end=AAAA-MM-DD` (todos os autenticados) · `POST /` e `PUT /<id>` (ADMIN/OPERATOR) · `DELETE /<id>` (ADMIN, exclusão lógica); todos os eventos são compartilhados e auditados                                                                                                                                          |
 | **settings**      | `GET /company` (todos) `PUT /company` (ADMIN) · `POST/DELETE /company/logo` (ADMIN) · **backup**: `GET /backup` (todos) `PUT /backup` `POST /backup/run` `GET /backup/<name>/download` `DELETE /backup/<name>` (ADMIN) · **público e somente leitura**: `GET /brand` `GET /brand/logo` `GET /brand/favicon` `GET /brand/manifest.webmanifest` |
 
@@ -475,6 +479,7 @@ reason: string}`. O motivo é obrigatório ao bloquear e a alteração é audita
   clientes com títulos ou parcelas de empréstimo vencidos. Em `/clientes?overdue=1`,
   WhatsApp abre texto revisável e e-mail abre rascunho; ambos exigem confirmação manual.
   A decisão de bloquear segue manual, com motivo e auditoria.
+- **Vencimentos do dia**: o mesmo endpoint lista títulos abertos/devolvidos com vencimento hoje e parcelas em aberto/devolvidas de empréstimos abertos. O painel aparece ao entrar e pode ser reaberto pelo sino durante a sessão.
 - **Contraste WCAG AA** garantido por tokens de texto dedicados: `--fp-green-text`,
   `--fp-petroleum-text`, `--fp-danger-text`, `--fp-warning-text` e `--tone-text`
   (por tom de card/toast). Manter ao adicionar novas cores de texto. Os avisos de

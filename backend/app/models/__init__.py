@@ -19,6 +19,7 @@ from .loan import Loan, LoanStatus  # noqa: F401
 from .operation import Operation, OperationStatus  # noqa: F401
 from .receipt import Receipt  # noqa: F401
 from .report_filter import ReportFilter  # noqa: F401
+from .quick_entry import QuickEntry, QuickEntryKind  # noqa: F401
 from .reset_token import PasswordResetToken  # noqa: F401
 from .setting import Setting  # noqa: F401
 from .user import Role, User  # noqa: F401
@@ -45,6 +46,8 @@ __all__ = [
     "REPORT_KIND_LABELS",
     "REPORT_KINDS",
     "ReportFilter",
+    "QuickEntry",
+    "QuickEntryKind",
     "Role",
     "Setting",
     "User",

@@ -127,6 +127,7 @@ export default function EmprestimosList() {
         <Link to="/emprestimos/relatorio" className="btn btn-outline-primary">
           <i className="bi bi-graph-up-arrow" /> Relatório
         </Link>
+        {canWrite && <Link to="/acesso-rapido?tipo=EMPRESTIMO" className="btn btn-outline-primary"><i className="bi bi-lightning-charge-fill" /> Acesso Rápido</Link>}
         {canWrite ? (
           <Link to="/emprestimos/novo" className="btn btn-primary">
             <i className="bi bi-plus-lg" /> Novo empréstimo

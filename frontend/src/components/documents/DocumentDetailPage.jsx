@@ -277,6 +277,9 @@ export default function DocumentDetailPage({ config }) {
                     '—'
                   )}
                 </dd>
+                {(item.client?.phone || item.client?.whatsapp) && (
+                  <dd className="cell-sub"><i className="bi bi-telephone" /> {item.client.phone || item.client.whatsapp}</dd>
+                )}
               </div>
               <div>
                 <dt>{party.label}</dt>

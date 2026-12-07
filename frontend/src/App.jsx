@@ -17,6 +17,7 @@ const ForcePasswordChange = lazy(() => import('./pages/auth/ForcePasswordChange'
 const HomePage = lazy(() => import('./pages/HomePage'))
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const QuickAccess = lazy(() => import('./pages/QuickAccess'))
 const Agenda = lazy(() => import('./pages/Agenda'))
 const ClientsList = lazy(() => import('./pages/clients/ClientsList'))
 const ClientForm = lazy(() => import('./pages/clients/ClientForm'))
@@ -115,6 +116,7 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route element={<AppLayout />}>
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="acesso-rapido" element={<QuickAccess />} />
             <Route path="agenda" element={<Agenda />} />
 
             <Route path="clientes" element={<ClientsList />} />

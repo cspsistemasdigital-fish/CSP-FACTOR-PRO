@@ -134,49 +134,51 @@ def build_rows(resource: str, args) -> dict | None:
         model = Cheque if resource == "cheques" else Boleto
         kind = "cheque" if resource == "cheques" else "boleto"
         query = _apply_document_filters(model.query.filter(model.is_deleted.is_(False)), model, args, kind)
-        items = [item.to_dict() for item in query.order_by(model.due_date.asc(), model.id.asc()).all()]
+        records = query.order_by(model.due_date.asc(), model.id.asc()).all()
+        items = [item.to_dict() for item in records]
+        photo_urls = [f"/{resource}/{item.id}" for item in records]
         if resource == "cheques":
             headers = [
-                "Código", "Identificador", "Número", "Banco", "Agência", "Conta", "Cliente",
+                "Código", "Identificador", "Número", "Banco", "Agência", "Conta", "Cliente", "Telefone do cliente",
                 "Emitente", "Documento emitente", "Valor nominal", "Desconto", "Juros",
                 "Outras despesas", "Valor líquido", "Divergência", "Emissão", "Vencimento",
-                "Operação", "Situação", "Vencido?", "Observações",
+                "Operação", "Situação", "Vencido?", "Observações", "📷 Abrir ficha / imagens",
             ]
             rows = [
                 [
                     item["code"], item.get("identifier") or "", item.get("number") or "",
                     item.get("bank") or "", item.get("agency") or "", item.get("account") or "",
-                    (item.get("client") or {}).get("name") or "", item.get("issuer_name") or "",
+                    (item.get("client") or {}).get("name") or "", (record.client.phone or record.client.whatsapp or "") if record.client else "", item.get("issuer_name") or "",
                     item.get("issuer_document") or "", item["nominal_amount"],
                     item["discount_amount"], item["interest_amount"], item["other_expenses"],
                     item["net_amount"], item["divergence_amount"], item.get("issue_date") or "",
                     item.get("due_date") or "", item.get("operation_date") or "",
-                    item["status_label"], _sim(item["is_overdue"]), item.get("notes") or "",
+                    item["status_label"], _sim(item["is_overdue"]), item.get("notes") or "", "📷 Abrir",
                 ]
-                for item in items
+                for item, record in zip(items, records)
             ]
-            money_columns = (10, 11, 12, 13, 14, 15)
+            money_columns = (11, 12, 13, 14, 15, 16)
         else:
             headers = [
-                "Código", "Identificador", "Banco", "Cliente", "Beneficiário",
+                "Código", "Identificador", "Banco", "Cliente", "Telefone do cliente", "Beneficiário",
                 "Documento beneficiário", "Valor original", "Desconto", "Outras despesas",
                 "Valor líquido", "Divergência", "Emissão", "Vencimento", "Operação",
-                "Situação", "Vencido?", "Observações",
+                "Situação", "Vencido?", "Observações", "📷 Abrir ficha / imagens",
             ]
             rows = [
                 [
                     item["code"], item.get("identifier") or "", item.get("bank") or "",
-                    (item.get("client") or {}).get("name") or "", item.get("beneficiary_name") or "",
+                    (item.get("client") or {}).get("name") or "", (record.client.phone or record.client.whatsapp or "") if record.client else "", item.get("beneficiary_name") or "",
                     item.get("beneficiary_document") or "", item["original_amount"],
                     item["discount_amount"], item["other_expenses"], item["net_amount"],
                     item["divergence_amount"], item.get("issue_date") or "",
                     item.get("due_date") or "", item.get("operation_date") or "",
-                    item["status_label"], _sim(item["is_overdue"]), item.get("notes") or "",
+                    item["status_label"], _sim(item["is_overdue"]), item.get("notes") or "", "📷 Abrir",
                 ]
-                for item in items
+                for item, record in zip(items, records)
             ]
-            money_columns = (7, 8, 9, 10, 11)
-        return {"headers": headers, "rows": rows, "money_columns": money_columns, "percent_columns": ()}
+            money_columns = (8, 9, 10, 11, 12)
+        return {"headers": headers, "rows": rows, "money_columns": money_columns, "percent_columns": (), "link_columns": {len(headers): photo_urls}}
 
     if resource == "operations":
         query = _apply_operation_filters(Operation.query.filter(Operation.is_deleted.is_(False)), args)
@@ -294,6 +296,7 @@ def render_list_xlsx(spec: dict, title: str, company: dict) -> bytes:
     rows = spec["rows"]
     money_columns = {index + 1 for index in spec.get("money_columns", ())}
     percent_columns = {index + 1 for index in spec.get("percent_columns", ())}
+    link_columns = spec.get("link_columns", {})
 
     ws["A1"] = company_display_name(company)
     ws["A1"].font = title_font
@@ -318,7 +321,8 @@ def render_list_xlsx(spec: dict, title: str, company: dict) -> bytes:
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         cell.border = border
 
-    for offset, row in enumerate(rows, start=header_row + 1):
+    for row_index, row in enumerate(rows):
+        offset = header_row + 1 + row_index
         for column, value in enumerate(row, start=1):
             cell = ws.cell(row=offset, column=column, value=value)
             cell.border = border
@@ -326,6 +330,10 @@ def render_list_xlsx(spec: dict, title: str, company: dict) -> bytes:
                 cell.number_format = money_format
             if column in percent_columns and isinstance(value, (int, float)):
                 cell.number_format = percent_format
+            target_urls = link_columns.get(column)
+            if target_urls and row_index < len(target_urls) and target_urls[row_index]:
+                cell.hyperlink = f"{spec.get('link_base', '').rstrip('/')}{target_urls[row_index]}"
+                cell.style = "Hyperlink"
 
     for column, label in enumerate(headers, start=1):
         longest = max(

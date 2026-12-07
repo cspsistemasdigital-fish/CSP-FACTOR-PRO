@@ -117,6 +117,7 @@ export default function DocumentsListPage({ config }) {
     <div className="page">
       <PageHeader title={title} subtitle={subtitle} icon={icon}>
         <ExportXlsxButton resource={kind === 'CHEQUE' ? 'cheques' : 'boletos'} params={exportParams} />
+        {canWrite && <Link to={`/acesso-rapido?tipo=${kind}`} className="btn btn-outline-primary"><i className="bi bi-lightning-charge-fill" /> Acesso Rápido</Link>}
         <button type="button" className="btn btn-light" onClick={load} disabled={loading}>
           <i className={`bi ${loading ? 'arrow-repeat spin' : 'arrow-clockwise'}`} /> Atualizar
         </button>

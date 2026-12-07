@@ -11,6 +11,7 @@ from .loans import bp as loans_bp
 from .operations import bp as operations_bp
 from .receipts import bp as receipts_bp
 from .reports import bp as reports_bp
+from .quick_entries import bp as quick_entries_bp
 from .settings import bp as settings_bp
 from .users import bp as users_bp
 
@@ -28,6 +29,7 @@ def register_blueprints(app):
         loans_bp,
         receipts_bp,
         reports_bp,
+        quick_entries_bp,
         dashboard_bp,
         list_exports_bp,
         settings_bp,

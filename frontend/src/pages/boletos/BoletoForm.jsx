@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { boletosApi, clientsApi } from '../../api'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { boletosApi, clientsApi, quickEntriesApi } from '../../api'
 import { apiError } from '../../api/client'
 import { useBrand } from '../../context/BrandContext'
 import { useToast } from '../../context/ToastContext'
@@ -11,6 +11,8 @@ import CurrencyField from '../../components/form/CurrencyField'
 import DocumentField from '../../components/form/DocumentField'
 import ClientSelect from '../../components/form/ClientSelect'
 import ValueConference from '../../components/documents/ValueConference'
+import PhotoCapture from '../../components/documents/PhotoCapture'
+import PhotoDraftField from '../../components/documents/PhotoDraftField'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/Feedback'
 import { currencyToInput, formatBRL, formatBarcode, todayISO } from '../../utils/format'
 
@@ -72,6 +74,8 @@ export default function BoletoForm() {
   const { id } = useParams()
   const editing = Boolean(id)
   const navigate = useNavigate()
+  const location = useLocation()
+  const quickEntry = location.state?.quickEntry
   const toast = useToast()
   const { appName } = useBrand()
   const [searchParams] = useSearchParams()
@@ -83,6 +87,8 @@ export default function BoletoForm() {
   const [loading, setLoading] = useState(editing)
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pendingPhotos, setPendingPhotos] = useState([])
+  const [documentCode, setDocumentCode] = useState('')
 
   const loadClient = useCallback(async (clientId) => {
     try {
@@ -102,6 +108,7 @@ export default function BoletoForm() {
           const { data } = await boletosApi.get(id)
           if (!active) return
           setForm(toForm(data.item))
+          setDocumentCode(data.item.code)
           if (data.item.client_id) loadClient(data.item.client_id)
         } catch (requestError) {
           if (active) setLoadError(apiError(requestError).message)
@@ -110,12 +117,24 @@ export default function BoletoForm() {
         }
       } else if (preClient) {
         loadClient(preClient)
+      } else if (quickEntry?.client_id) {
+        loadClient(quickEntry.client_id)
       }
     })()
     return () => {
       active = false
     }
-  }, [id, editing, loadClient, preClient])
+  }, [id, editing, loadClient, preClient, quickEntry?.id, quickEntry?.client_id])
+
+  useEffect(() => {
+    if (editing || !quickEntry) return
+    setForm((current) => ({
+      ...current,
+      client_id: quickEntry.client_id || current.client_id,
+      original_amount: String(quickEntry.amount ?? ''),
+      due_date: quickEntry.entry_date || current.due_date,
+    }))
+  }, [editing, quickEntry])
 
   const setField = (field) => (value) => {
     setForm((current) => ({ ...current, [field]: value }))
@@ -194,6 +213,17 @@ export default function BoletoForm() {
         notes: form.notes || '',
       }
       const response = editing ? await boletosApi.update(id, payload) : await boletosApi.create(payload)
+      if (!editing && pendingPhotos.length) {
+        const failures = []
+        for (const entry of pendingPhotos) {
+          try { await boletosApi.uploadPhotos(response.data.item.id, [entry.file]) } catch { failures.push(entry.file.name) }
+        }
+        if (failures.length) toast.warning('Boleto salvo; algumas imagens não foram enviadas', failures.join(', '))
+      }
+      if (!editing && quickEntry?.id) {
+        try { await quickEntriesApi.complete(quickEntry.id, response.data.item.id) }
+        catch { toast.warning('Cadastro salvo', 'Não foi possível remover o rascunho da fila de Acesso Rápido.') }
+      }
       toast.success(editing ? 'Boleto atualizado' : 'Boleto cadastrado', response.data.message)
       const warnings = response.data.warnings || []
       if (warnings.length) {
@@ -260,6 +290,8 @@ export default function BoletoForm() {
           <i className="bi bi-exclamation-octagon-fill" /> {message}
         </div>
       )}
+
+      {quickEntry && !quickEntry.client_id && <div className="alert alert-info fp-alert"><i className="bi bi-info-circle" /> O cliente ficou salvo como nome provisório. Selecione ou cadastre o cliente real antes de concluir o boleto.</div>}
 
       <form id="boleto-form" onSubmit={submit} className="form-layout" noValidate>
         <div className="form-main">
@@ -441,6 +473,9 @@ export default function BoletoForm() {
                 placeholder="Anotações internas sobre esta operação…"
               />
             </div>
+          </Panel>
+          <Panel title="Imagens do boleto" subtitle="Tire uma foto agora ou anexe imagens do dispositivo." icon="bi-camera-fill">
+            {editing ? <PhotoCapture photosApi={boletosApi} documentId={Number(id)} code={documentCode || `BOL-${id}`} canWrite /> : <div className="form-grid"><PhotoDraftField files={pendingPhotos} onChange={setPendingPhotos} /></div>}
           </Panel>
         </div>
 

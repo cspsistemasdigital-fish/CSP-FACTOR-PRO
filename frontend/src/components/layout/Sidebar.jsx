@@ -11,6 +11,7 @@ const NAV_SECTIONS = [
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: 'bi-grid-1x2-fill' },
       { to: '/agenda', label: 'Agenda', icon: 'bi-calendar2-week-fill' },
+      { to: '/acesso-rapido', label: 'Acesso Rápido', icon: 'bi-lightning-charge-fill' },
     ],
   },
   {
