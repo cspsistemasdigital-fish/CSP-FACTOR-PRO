@@ -5,9 +5,8 @@ calculated: amounts come straight from the informed net values and installments.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
 from ..models.base import iso, utcnow
 from .clients import exposure_map, overdue_client_ids
@@ -16,7 +15,9 @@ from .clients import exposure_map, overdue_client_ids
 def build_alerts() -> dict:
     from ..models import Boleto, Cheque, DocumentStatus, Installment, Loan, LoanStatus
 
-    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    # Use the application's local date, matching the established document and
+    # installment overdue rules. Windows may not have the IANA tz database.
+    today = date.today()
     due_today: list[dict] = []
     for model, kind, label, amount_field, path in (
         (Cheque, "CHEQUE", "Cheque", "net_amount", "cheques"),

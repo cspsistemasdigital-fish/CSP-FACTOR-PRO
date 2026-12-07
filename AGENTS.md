@@ -12,10 +12,11 @@ Diagnóstico Vercel mais recente (05/12): após configurar as secrets, `/api/hea
 
 - Em telas de celular, os filtros das listagens, dashboard, relatórios, auditoria e seleção de títulos no recebimento ficam recolhidos em um botão “Filtros”; em telas maiores permanecem visíveis.
 - O atendente virtual fecha após abrir a página solicitada por texto, voz ou atalho.
-- A compilação de frontend não pôde ser validada nesta sessão: esbuild reportou acesso negado ao diretório pai `../../../..`.
+- Build frontend validado após permitir a leitura do diretório pai pelo esbuild.
 - Formulários de cheque e boleto aceitam foto/galeria antes de salvar; no Excel, a coluna de ficha/imagens abre o registro com cliente, telefone, vencimento e fotos.
 - `Acesso Rápido` usa a tabela `quick_entries` e a migração `7d3a2b1c9e40`: rascunhos guardam tipo, cliente opcional, valor e data; completar cria o registro normal e marca o rascunho concluído. Nome sem cliente cadastrado permanece como texto provisório, sem documento fictício.
 - `/api/alerts` também devolve vencimentos de hoje de cheques, boletos e parcelas de empréstimo; `GlobalAlerts` permite fechar o painel inteiro e reabri-lo pelo sino.
+- Correção do erro HTTP 500 local: SQLite atualizado até `7d3a2b1c9e40`. A tabela `agenda_events` já existia com estrutura e índices corretos sem revisão Alembic; após verificar, a revisão foi alinhada sem recriar ou apagar a tabela. `build_alerts()` usa `date.today()` para não depender da base IANA `zoneinfo` ausente em algumas instalações Windows.
 
 ---
 
