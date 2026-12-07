@@ -135,8 +135,11 @@ class Config:
     BACKUP_FOLDER = os.getenv("BACKUP_FOLDER", "instance/backups")
     BACKUP_SCHEDULER_ENABLED = _bool("BACKUP_SCHEDULER_ENABLED", True)
     BACKUP_CHECK_INTERVAL_SECONDS = int(os.getenv("BACKUP_CHECK_INTERVAL_SECONDS", "60"))
-    BACKUP_PG_DUMP_PATH = os.getenv("BACKUP_PG_DUMP_PATH", "pg_dump")
-    BACKUP_PG_DUMP_TIMEOUT_SECONDS = int(os.getenv("BACKUP_PG_DUMP_TIMEOUT_SECONDS", "120"))
+    BACKUP_EMAIL_MAX_MB = int(os.getenv("BACKUP_EMAIL_MAX_MB", "15"))
+    BACKUP_IMPORT_MAX_MB = int(os.getenv("BACKUP_IMPORT_MAX_MB", "10"))
+    BACKUP_IMPORT_MAX_EXPANDED_MB = int(os.getenv("BACKUP_IMPORT_MAX_EXPANDED_MB", "200"))
+    CRON_SECRET = os.getenv("CRON_SECRET", "")
+    VERCEL_DEPLOYMENT = os.getenv("VERCEL") == "1"
 
     # Password recovery
     EXPOSE_RESET_TOKEN = _bool("EXPOSE_RESET_TOKEN", True)

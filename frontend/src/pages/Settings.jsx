@@ -50,6 +50,7 @@ const EMPTY_BACKUP = {
   backup_time: '03:00',
   backup_retention_days: '7',
   backup_include_uploads: 'true',
+  backup_email: '',
   backup_last_at: '',
   backup_last_error: '',
 }
@@ -84,7 +85,7 @@ function validatePassword(form) {
 }
 
 export default function Settings() {
-  const { user, isAdmin, setUser } = useAuth()
+  const { user, isAdmin, setUser, logout } = useAuth()
   const { appName, refreshBrand } = useBrand()
   const { theme, setTheme } = useTheme()
   const toast = useToast()
@@ -262,11 +263,14 @@ export default function Settings() {
   const [backupForm, setBackupForm] = useState(EMPTY_BACKUP)
   const [backups, setBackups] = useState([])
   const [schedulerEnabled, setSchedulerEnabled] = useState(true)
+  const [schedulerMode, setSchedulerMode] = useState('thread')
+  const [backupStoragePersistent, setBackupStoragePersistent] = useState(true)
   const [backupLoading, setBackupLoading] = useState(isAdmin)
   const [backupErrors, setBackupErrors] = useState({})
   const [savingBackup, setSavingBackup] = useState(false)
   const [runningBackup, setRunningBackup] = useState(false)
   const [deletingBackup, setDeletingBackup] = useState('')
+  const [importingBackup, setImportingBackup] = useState(false)
 
   const loadBackup = useCallback(async () => {
     if (!isAdmin) return
@@ -276,6 +280,8 @@ export default function Settings() {
       setBackupForm({ ...EMPTY_BACKUP, ...data.settings })
       setBackups(data.backups || [])
       setSchedulerEnabled(Boolean(data.scheduler_enabled))
+      setSchedulerMode(data.scheduler_mode || 'thread')
+      setBackupStoragePersistent(data.storage_persistent !== false)
     } catch (error) {
       toast.error('Não foi possível carregar o backup', apiError(error).message)
     } finally {
@@ -313,22 +319,70 @@ export default function Settings() {
   const runBackup = async () => {
     setRunningBackup(true)
     try {
-      const { data } = await settingsApi.runBackup()
-      setBackups(data.backups || [])
-      setBackupForm((current) => ({ ...current, backup_last_at: data.item?.created_at || current.backup_last_at, backup_last_error: '' }))
-      toast.success('Backup criado', `${data.item?.name || 'Arquivo'} salvo com sucesso.`)
+      const { data, headers } = await settingsApi.runBackup()
+      if ((headers['content-type'] || '').includes('application/json')) {
+        const result = JSON.parse(await data.text())
+        setBackupForm((current) => ({
+          ...current,
+          backup_last_at: result.item?.created_at || new Date().toISOString(),
+          backup_last_error: result.warning || '',
+        }))
+        toast.warning('Backup criado sem download direto', result.warning || result.message)
+        loadBackup()
+        return
+      }
+      const name = headers['x-backup-name'] || 'backup-factor-pro.zip'
+      const emailError = decodeURIComponent(headers['x-backup-email-error'] || '')
+      const url = window.URL.createObjectURL(new Blob([data], { type: 'application/zip' }))
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = name
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 2000)
+      setBackupForm((current) => ({ ...current, backup_last_at: new Date().toISOString(), backup_last_error: emailError }))
+      if (emailError) toast.warning('Backup baixado; confira o envio por e-mail', emailError)
+      else toast.success('Backup criado e baixado', `${name} contém os dados em JSON e Excel.`)
+      loadBackup()
     } catch (error) {
-      toast.error('Não foi possível criar o backup', apiError(error).message)
+      let message = apiError(error).message
+      if (error.response?.data instanceof Blob) {
+        try { message = JSON.parse(await error.response.data.text()).message || message } catch { /* keep generic message */ }
+      }
+      toast.error('Não foi possível criar o backup', message)
     } finally {
       setRunningBackup(false)
     }
   }
 
-  const downloadBackupFile = async (name) => {
+  const downloadBackupFile = async (name, format = 'zip') => {
     try {
-      await settingsApi.downloadBackup(name)
+      await settingsApi.downloadBackup(name, format)
     } catch (error) {
       toast.error('Não foi possível baixar o backup', apiError(error).message)
+    }
+  }
+
+  const importBackupFile = async (event) => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    const confirmed = window.confirm(
+      'Importar este backup substituirá os cadastros e lançamentos atuais pelos dados do arquivo. Deseja continuar?'
+    )
+    if (!confirmed) { input.value = ''; return }
+    setImportingBackup(true)
+    try {
+      const { data } = await settingsApi.importBackup(file)
+      toast.success('Backup importado', data.message)
+      await logout().catch(() => {})
+      window.location.assign('/login')
+    } catch (error) {
+      toast.error('Não foi possível importar o backup', apiError(error).message)
+    } finally {
+      setImportingBackup(false)
+      input.value = ''
     }
   }
 
@@ -917,8 +971,12 @@ export default function Settings() {
                               <strong>Ativar backup automático</strong>
                               <small>
                                 {schedulerEnabled
-                                  ? 'O agendador está ativo nesta instância.'
-                                  : 'O agendador está desativado nesta instância; apenas backups manuais funcionarão.'}
+                                  ? schedulerMode === 'vercel_cron'
+                                    ? 'Cron da Vercel ativo; execução diária por volta das 03:00 (Brasília).'
+                                    : 'O agendador está ativo nesta instância.'
+                                  : schedulerMode === 'vercel_cron'
+                                    ? 'Configure CRON_SECRET na Vercel para ativar o backup automático.'
+                                    : 'O agendador está desativado nesta instância; apenas backups manuais funcionarão.'}
                               </small>
                             </span>
                           </label>
@@ -931,7 +989,8 @@ export default function Settings() {
                           value={backupForm.backup_time}
                           onChange={updateBackup('backup_time')}
                           error={backupErrors.backup_time}
-                          hint="Horário local do servidor em que a cópia automática é criada."
+                          hint={schedulerMode === 'vercel_cron' ? 'Na Vercel o Cron executa uma vez ao dia por volta das 03:00 em Brasília.' : 'Horário local do servidor em que a cópia automática é criada.'}
+                          disabled={schedulerMode === 'vercel_cron'}
                           required
                         />
                         <Field
@@ -946,6 +1005,16 @@ export default function Settings() {
                           error={backupErrors.backup_retention_days}
                           hint="Backups mais antigos que esse prazo são removidos automaticamente."
                           required
+                        />
+                        <Field
+                          label="E-mail para receber cópia do backup"
+                          name="backup_email"
+                          type="email"
+                          icon="bi-envelope"
+                          value={backupForm.backup_email}
+                          onChange={updateBackup('backup_email')}
+                          error={backupErrors.backup_email}
+                          hint="O arquivo ZIP com JSON, XLSX e os anexos disponíveis será enviado nos backups automáticos e manuais. SMTP precisa estar configurado; use uma caixa de e-mail segura, pois o pacote contém dados financeiros."
                         />
                         <div className="span-2 backup-toggle">
                           <label className="fp-check">
@@ -989,8 +1058,8 @@ export default function Settings() {
                           </strong>
                         </div>
                         <div>
-                          <span>Arquivos guardados</span>
-                          <strong>{backups.length}</strong>
+                          <span>{backupStoragePersistent ? 'Arquivos guardados' : 'E-mail de destino'}</span>
+                          <strong>{backupStoragePersistent ? backups.length : (backupForm.backup_email || 'Não configurado')}</strong>
                         </div>
                         <button type="button" className="btn btn-outline-primary" onClick={runBackup} disabled={runningBackup}>
                           {runningBackup ? (
@@ -999,6 +1068,17 @@ export default function Settings() {
                             <><i className="bi bi-hdd-stack" /> Criar backup agora</>
                           )}
                         </button>
+                      </div>
+                      <div className="backup-import-block">
+                        <Field
+                          label="Importar backup (ZIP, JSON ou XLSX)"
+                          name="backup-import-file"
+                          type="file"
+                          accept=".zip,.json,.xlsx,application/zip,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                          onChange={importBackupFile}
+                          disabled={importingBackup}
+                          hint={importingBackup ? 'Validando e restaurando os dados…' : schedulerMode === 'vercel_cron' ? 'A importação substitui os dados atuais. No Vercel, selecione um arquivo de até 4 MB; use o ZIP para incluir anexos.' : 'A importação substitui os dados atuais. Selecione ZIP, JSON ou XLSX; o ZIP também restaura anexos.'}
+                        />
                       </div>
                       {backupForm.backup_last_error && (
                         <div className="inline-alert danger mt-2">
@@ -1010,7 +1090,7 @@ export default function Settings() {
                   )}
                 </Panel>
 
-                <Panel title="Backups salvos" subtitle="Baixe uma cópia para guardar em outro local ou remova arquivos antigos." icon="bi-archive">
+                {backupStoragePersistent ? <Panel title="Backups salvos" subtitle="Baixe uma cópia para guardar em outro local ou remova arquivos antigos." icon="bi-archive">
                   {backups.length ? (
                     <ul className="backup-list">
                       {backups.map((entry) => (
@@ -1020,14 +1100,17 @@ export default function Settings() {
                             <strong>{entry.name}</strong>
                             <span>{formatDateTime(entry.created_at)} · {formatBytes(entry.size)}</span>
                           </div>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary"
-                            onClick={() => downloadBackupFile(entry.name)}
-                            aria-label={`Baixar ${entry.name}`}
-                          >
-                            <i className="bi bi-download" /> Baixar
-                          </button>
+                          <div className="backup-download-actions">
+                            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => downloadBackupFile(entry.name)} aria-label={`Baixar pacote ${entry.name}`}>
+                              <i className="bi bi-file-earmark-zip" /> ZIP
+                            </button>
+                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => downloadBackupFile(entry.name, 'json')} aria-label={`Baixar JSON ${entry.name}`}>
+                              <i className="bi bi-braces" /> JSON
+                            </button>
+                            <button type="button" className="btn btn-sm btn-outline-success" onClick={() => downloadBackupFile(entry.name, 'xlsx')} aria-label={`Baixar planilha ${entry.name}`}>
+                              <i className="bi bi-file-earmark-spreadsheet" /> Excel
+                            </button>
+                          </div>
                           <button
                             type="button"
                             className="btn btn-sm btn-link text-danger"
@@ -1043,7 +1126,9 @@ export default function Settings() {
                   ) : (
                     <p className="panel-hint">Nenhum backup salvo ainda. Use “Criar backup agora” para gerar o primeiro.</p>
                   )}
-                </Panel>
+                </Panel> : <Panel title="Armazenamento temporário da Vercel" subtitle="Baixe o pacote manual ou configure um e-mail para manter uma cópia fora do servidor." icon="bi-cloud-arrow-down">
+                  <p className="panel-hint">A Vercel apaga arquivos de /tmp entre execuções. Backups automáticos são enviados ao e-mail configurado; o backup manual é baixado diretamente quando cabe no limite da Function.</p>
+                </Panel>}
               </div>
 
               <aside className="settings-side">
@@ -1052,8 +1137,9 @@ export default function Settings() {
                   <div>
                     <strong>Segurança dos dados</strong>
                     <p>
-                      O backup é um arquivo ZIP com o banco e, opcionalmente, os anexos. Ele fica no servidor
-                      em uma pasta protegida e nunca substitui ou altera os dados do aplicativo.
+                      Cada pacote ZIP contém um backup JSON, uma planilha XLSX com uma aba por tabela e, se
+                      selecionado, os anexos disponíveis. O e-mail guarda uma cópia fora do armazenamento
+                      temporário da Vercel.
                     </p>
                   </div>
                 </div>

@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import hmac
 import mimetypes
+import zipfile
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 from xml.sax.saxutils import escape as xml_escape
@@ -11,7 +14,7 @@ from xml.sax.saxutils import escape as xml_escape
 from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
 
 from ..extensions import db
-from ..models import AuditAction, Setting
+from ..models import AuditAction, Setting, User
 from ..services.audit import log_action
 from ..services.backup import (
     BACKUP_DEFAULTS,
@@ -19,6 +22,8 @@ from ..services.backup import (
     delete_backup,
     get_backup_config,
     list_backups,
+    restore_backup,
+    run_backup_from_vercel_cron,
 )
 from ..services.settings import get_brand as get_legacy_brand
 from ..utils.files import delete_attachment, save_attachment
@@ -357,7 +362,12 @@ def backup_status():
         {
             "settings": get_backup_config(),
             "backups": list_backups(),
-            "scheduler_enabled": bool(current_app.config.get("BACKUP_SCHEDULER_ENABLED", True)),
+            "scheduler_enabled": bool(
+                current_app.config.get("BACKUP_SCHEDULER_ENABLED", True)
+                or (current_app.config.get("VERCEL_DEPLOYMENT") and current_app.config.get("CRON_SECRET"))
+            ),
+            "scheduler_mode": "vercel_cron" if current_app.config.get("VERCEL_DEPLOYMENT") else "thread",
+            "storage_persistent": not current_app.config.get("VERCEL_DEPLOYMENT"),
         }
     )
 
@@ -382,6 +392,8 @@ def update_backup():
     except (TypeError, ValueError):
         errors["backup_time"] = "Informe um horário válido (HH:MM)."
         parsed_time = "03:00"
+    if current_app.config.get("VERCEL_DEPLOYMENT"):
+        parsed_time = "03:00"
 
     try:
         retention = int(payload.get("backup_retention_days", "7"))
@@ -391,6 +403,12 @@ def update_backup():
         errors["backup_retention_days"] = "Informe de 1 a 365 dias."
         retention = 7
 
+    try:
+        backup_email = parse_email(payload.get("backup_email"), "backup_email") or ""
+    except ValidationError as exc:
+        errors.update(exc.errors)
+        backup_email = ""
+
     if errors:
         raise ValidationError(errors)
 
@@ -399,6 +417,7 @@ def update_backup():
         "backup_time": parsed_time,
         "backup_retention_days": str(retention),
         "backup_include_uploads": "true" if include_uploads else "false",
+        "backup_email": backup_email,
     }
     before = get_backup_config()
     for key, value in values.items():
@@ -428,16 +447,53 @@ def run_backup_now():
         return error(f"Não foi possível criar o backup: {exc}", 500)
 
     _set_setting("backup_last_at", datetime.now().isoformat(timespec="seconds"))
-    _set_setting("backup_last_error", "")
+    _set_setting("backup_last_error", result.get("email_error", ""))
     log_action(AuditAction.CREATE, "backup", None, f"Backup manual criado: {result['name']}")
     db.session.commit()
+    if request.args.get("download") == "1":
+        archive_path = Path(current_app.config["BACKUP_FOLDER"]) / result["name"]
+        if current_app.config.get("VERCEL_DEPLOYMENT") and archive_path.stat().st_size > 4 * 1024 * 1024:
+            return jsonify(
+                {
+                    "item": result,
+                    "warning": result.get("email_error") or (
+                        "O ZIP ultrapassa o limite de resposta da Vercel. Configure o e-mail de backup para receber o pacote."
+                    ),
+                    "message": "Backup criado; o arquivo é grande demais para download direto pela Vercel.",
+                }
+            )
+        response = send_file(archive_path, as_attachment=True, download_name=result["name"], max_age=0)
+        response.headers["X-Backup-Name"] = result["name"]
+        response.headers["X-Backup-Email-Sent"] = "true" if result.get("email_sent") else "false"
+        from urllib.parse import quote
+        response.headers["X-Backup-Email-Error"] = quote(result.get("email_error", ""), safe="")
+        return response
     return jsonify(
         {
             "item": result,
             "backups": list_backups(),
-            "message": "Backup criado com sucesso.",
+            "message": "Backup criado com sucesso." if not result.get("email_error") else "Backup criado, mas o envio por e-mail precisa de atenção.",
+            "warning": result.get("email_error", ""),
         }
     )
+
+
+@bp.get("/backup/cron")
+def scheduled_backup_cron():
+    """Authenticated Vercel Cron entry point (CRON_SECRET is required)."""
+    secret = current_app.config.get("CRON_SECRET", "")
+    if not secret:
+        return error("Backup automático da Vercel não está configurado.", 503)
+    if not hmac.compare_digest(request.headers.get("Authorization", ""), f"Bearer {secret}"):
+        return error("Não autorizado.", 401)
+    try:
+        result = run_backup_from_vercel_cron()
+    except Exception:
+        current_app.logger.exception("Falha ao executar backup agendado da Vercel")
+        return error("Não foi possível criar o backup automático.", 500)
+    if result is None:
+        return jsonify({"status": "skipped", "message": "Backup desativado ou já executado hoje."})
+    return jsonify({"status": "ok", "item": result})
 
 
 @bp.get("/backup/<name>/download")
@@ -447,7 +503,56 @@ def download_backup(name: str):
     candidate = (folder / name).resolve()
     if candidate.parent != folder or not candidate.is_file() or candidate.suffix != ".zip":
         return error("Backup não encontrado.", 404)
+    output_format = request.args.get("format", "zip").lower()
+    if output_format in {"json", "xlsx"}:
+        member = "backup.json" if output_format == "json" else "backup.xlsx"
+        try:
+            with zipfile.ZipFile(candidate) as archive:
+                payload = archive.read(member)
+        except (KeyError, zipfile.BadZipFile):
+            return error("Este backup não contém o formato solicitado.", 404)
+        mimetype = "application/json" if output_format == "json" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        return send_file(
+            BytesIO(payload),
+            mimetype=mimetype,
+            as_attachment=True,
+            download_name=f"{candidate.stem}.{output_format}",
+            max_age=0,
+        )
     return send_file(candidate, as_attachment=True, download_name=name, max_age=0)
+
+
+@bp.post("/backup/import")
+@auth_required(Role.ADMIN)
+def import_backup_file():
+    uploaded = request.files.get("file")
+    if not uploaded or not uploaded.filename:
+        return error("Selecione um arquivo ZIP, JSON ou XLSX.", 422)
+    max_bytes = int(current_app.config.get("BACKUP_IMPORT_MAX_MB", 10)) * 1024 * 1024
+    if current_app.config.get("VERCEL_DEPLOYMENT"):
+        max_bytes = min(max_bytes, 4 * 1024 * 1024)
+    raw = uploaded.stream.read(max_bytes + 1)
+    try:
+        result = restore_backup(raw, uploaded.filename)
+    except ValueError as exc:
+        db.session.rollback()
+        return error(str(exc), 422)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao importar backup")
+        return error("Não foi possível importar o backup; os dados atuais foram preservados.", 500)
+
+    current_user = db.session.get(User, g.current_user.id)
+    if current_user:
+        log_action(
+            AuditAction.UPDATE,
+            "backup",
+            None,
+            f"Backup importado: {uploaded.filename[:120]}",
+            user=current_user,
+        )
+        db.session.commit()
+    return jsonify({"item": result, "message": "Backup importado. Entre novamente para continuar."})
 
 
 @bp.delete("/backup/<name>")

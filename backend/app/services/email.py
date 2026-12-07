@@ -80,6 +80,46 @@ def send_text_email(to_email: str, subject: str, body: str, name: str | None = N
     return True
 
 
+def send_backup_email(to_email: str, filename: str, payload: bytes) -> bool:
+    """Send the complete backup archive as an off-site copy."""
+    if not mail_is_configured():
+        return False
+    message = EmailMessage()
+    message["Subject"] = "FACTOR PRO — cópia de segurança"
+    message["From"] = current_app.config.get(
+        "MAIL_DEFAULT_SENDER", "FACTOR PRO <no-reply@factorpro.com.br>"
+    )
+    message["To"] = to_email
+    message.set_content(
+        "Segue em anexo a cópia de segurança do FACTOR PRO. "
+        "O arquivo ZIP contém os dados em JSON, uma planilha XLSX com as tabelas "
+        "do aplicativo e, se configurado, os anexos e fotos. Guarde-o em local seguro."
+    )
+    message.add_attachment(
+        payload,
+        maintype="application",
+        subtype="zip",
+        filename=filename,
+    )
+
+    host = current_app.config["MAIL_SERVER"]
+    port = int(current_app.config.get("MAIL_PORT", 587))
+    timeout = int(current_app.config.get("MAIL_TIMEOUT_SECONDS", 10))
+    if current_app.config.get("MAIL_USE_TLS"):
+        with smtplib.SMTP(host, port, timeout=timeout) as server:
+            server.ehlo()
+            server.starttls(context=ssl.create_default_context())
+            server.ehlo()
+            _authenticate(server)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=timeout) as server:
+            server.ehlo()
+            _authenticate(server)
+            server.send_message(message)
+    return True
+
+
 def send_password_reset_email(to_email: str, name: str, reset_url: str) -> bool:
     """Try to deliver the reset link. Returns False when SMTP is not configured."""
     if not mail_is_configured():

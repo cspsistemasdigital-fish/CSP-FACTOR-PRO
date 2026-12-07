@@ -169,9 +169,18 @@ export const settingsApi = {
   removeLogo: () => api.delete('/settings/company/logo'),
   backupStatus: () => api.get('/settings/backup'),
   saveBackup: (payload) => api.put('/settings/backup', payload),
-  runBackup: () => api.post('/settings/backup/run'),
-  downloadBackup: (name) =>
-    downloadProtectedFile(`/settings/backup/${encodeURIComponent(name)}/download`, name),
+  runBackup: () => api.post('/settings/backup/run?download=1', null, { responseType: 'blob' }),
+  downloadBackup: (name, format = 'zip') =>
+    downloadProtectedFile(
+      `/settings/backup/${encodeURIComponent(name)}/download`,
+      `${name.replace(/\.zip$/i, '')}.${format}`,
+      format === 'zip' ? undefined : { format },
+    ),
+  importBackup: (file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api.post('/settings/backup/import', form)
+  },
   deleteBackup: (name) => api.delete(`/settings/backup/${encodeURIComponent(name)}`),
 }
 

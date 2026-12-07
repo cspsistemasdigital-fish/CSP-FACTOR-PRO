@@ -4864,6 +4864,13 @@ select.fp-input,
   margin-right: auto;
 }
 
+.backup-list li > .backup-download-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-right: 0;
+}
+
 .backup-list li strong {
   overflow: hidden;
   color: var(--fp-text);

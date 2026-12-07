@@ -31,6 +31,7 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    - `FRONTEND_BASE_URL=https://seu-projeto.vercel.app` (ajuste para o dominio proprio)
    - `EXPOSE_RESET_TOKEN=false`
    - `BACKUP_SCHEDULER_ENABLED=false`
+   - `CRON_SECRET` com um valor aleatÃ³rio forte (para proteger o backup automÃ¡tico)
 
    A integração Supabase/Vercel sincroniza `POSTGRES_URL`,
    `POSTGRES_PRISMA_URL` e `POSTGRES_URL_NON_POOLING`. O backend usa primeiro
@@ -50,7 +51,13 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    no código, no Git ou em mensagens; cadastre-as como variáveis secretas na Vercel.
 
    O `wsgi.py` usa `/tmp` para a instancia, uploads e backups na Vercel, e desliga o
-   agendador em thread. O frontend usa `/api` no mesmo dominio por padrao.
+   agendador em thread. O Cron da Vercel chama `/api/settings/backup/cron` todos os
+   dias Ã s 06:00 UTC (aproximadamente 03:00 em BrasÃ­lia); a rota exige o secret
+   `CRON_SECRET`. O backup enviado por e-mail Ã© a cÃ³pia persistente fora do `/tmp`.
+   Sem `CRON_SECRET`, apenas os backups manuais funcionam. Functions da Vercel limitam
+   request e response a 4,5 MB: importaÃ§Ãµes diretas sÃ£o limitadas a 4 MB e pacotes
+   maiores devem ser recebidos pelo e-mail de backup ou por armazenamento de objetos.
+   O frontend usa `/api` no mesmo dominio por padrao.
 
    O Supabase fornece o banco de dados, mas não configura automaticamente o SMTP
    usado pelo Flask. Configure essas variáveis com os dados de um provedor SMTP
@@ -134,10 +141,14 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
 
 ## Persistencia
 
-PostgreSQL e SMTP precisam ser provedores externos. O sistema grava fotos, logotipo e
-backups em disco; na Vercel, `/tmp` e efemero e nao e compartilhado entre execucoes.
-O agendador de backup fica desligado. Para persistir anexos e backups, integre um
-armazenamento de objetos e um processo de backup gerenciado antes de guardar dados reais.
+PostgreSQL e SMTP precisam ser provedores externos. Na Vercel, `/tmp` e efemero e nao e
+compartilhado entre execucoes. O Cron diario envia o ZIP ao e-mail configurado nas
+preferencias de backup; isso exige `CRON_SECRET`, SMTP e destinatario preenchido. O pacote
+contem JSON e XLSX com todas as tabelas e pode incluir fotos que estejam acessiveis no
+diretorio local daquela execucao. Para garantir a persistencia das fotos e logotipos entre
+execucoes, configure tambem armazenamento de objetos. A importacao e o download direto
+pela Function aceitam arquivos de ate 4 MB por causa do limite de payload da Vercel;
+arquivos maiores precisam de um fluxo com armazenamento de objetos.
 
 O formato `services` e beta na Vercel. Se o preset **Services** nao estiver disponivel
 na conta, este arquivo nao sera compilado como dois servicos; habilite esse preset ou
