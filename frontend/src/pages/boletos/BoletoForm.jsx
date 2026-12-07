@@ -132,6 +132,7 @@ export default function BoletoForm() {
       ...current,
       client_id: quickEntry.client_id || current.client_id,
       original_amount: String(quickEntry.amount ?? ''),
+      net_amount: String(quickEntry.received_amount ?? current.net_amount),
       due_date: quickEntry.entry_date || current.due_date,
     }))
   }, [editing, quickEntry])

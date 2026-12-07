@@ -30,12 +30,16 @@ export default function QuickAccess() {
   const [selectedClientId, setSelectedClientId] = useState(null)
   const [suggestions, setSuggestions] = useState([])
   const [amount, setAmount] = useState('')
+  const [receivedAmount, setReceivedAmount] = useState('')
   const [entryDate, setEntryDate] = useState(todayISO())
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [formErrors, setFormErrors] = useState({})
   const selectedKind = KINDS.find((item) => item.value === kind) || KINDS[0]
+  const receivedField = kind === 'EMPRESTIMO' ? 'received_amount' : 'net_amount'
+  const receivedLabel = kind === 'EMPRESTIMO' ? 'Valor recebido pelo cliente' : 'Valor líquido pago ao cliente'
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -76,18 +80,22 @@ export default function QuickAccess() {
         client_name: clientName.trim(),
         client_id: selectedClientId,
         amount,
+        [receivedField]: receivedAmount,
         entry_date: entryDate,
       })
       toast.success('Acesso rápido salvo', `${data.item.code} ficou disponível para completar depois.`)
       setClientName('')
       setSelectedClientId(null)
       setAmount('')
+      setReceivedAmount('')
       setEntryDate(todayISO())
+      setFormErrors({})
       await load()
       // Keep the selected destination visible in the address for quick repeat entries.
       navigate(`/acesso-rapido?tipo=${kind}`, { replace: true, state: { from: location.pathname } })
     } catch (requestError) {
       const parsed = apiError(requestError)
+      setFormErrors(parsed.errors || {})
       toast.error('Não foi possível salvar', parsed.message)
     } finally {
       setSaving(false)
@@ -129,7 +137,8 @@ export default function QuickAccess() {
           <div className="quick-entry-grid">
             <div className="quick-client-field">
               <label htmlFor="quick-client-name">Nome do cliente</label>
-              <input id="quick-client-name" className="form-control fp-input" value={clientName} onChange={(event) => { setClientName(event.target.value); setSelectedClientId(null) }} placeholder="Buscar cliente ou digitar nome provisório" required maxLength={180} autoComplete="off" />
+              <input id="quick-client-name" className={`form-control fp-input ${formErrors.client_name ? 'is-invalid' : ''}`} value={clientName} onChange={(event) => { setClientName(event.target.value); setSelectedClientId(null); setFormErrors((current) => ({ ...current, client_name: undefined })) }} placeholder="Buscar cliente ou digitar nome provisório" required maxLength={180} autoComplete="off" />
+              {formErrors.client_name && <small className="text-danger">{formErrors.client_name}</small>}
               {suggestions.length > 0 && (
                 <div className="quick-client-suggestions">
                   {suggestions.map((client) => (
@@ -143,10 +152,12 @@ export default function QuickAccess() {
                 <small className="quick-provisional-hint">Se não estiver cadastrado, o nome será salvo provisoriamente.</small>
               )}
             </div>
-            <CurrencyField label={kind === 'CHEQUE' ? 'Valor nominal' : kind === 'BOLETO' ? 'Valor original' : 'Valor do empréstimo'} value={amount} onChange={setAmount} required />
+            <CurrencyField label={kind === 'CHEQUE' ? 'Valor nominal' : kind === 'BOLETO' ? 'Valor original' : 'Valor do empréstimo'} value={amount} onChange={(value) => { setAmount(value); setFormErrors((current) => ({ ...current, amount: undefined })) }} required error={formErrors.amount} />
+            <CurrencyField label={receivedLabel} value={receivedAmount} onChange={(value) => { setReceivedAmount(value); setFormErrors((current) => ({ ...current, [receivedField]: undefined })) }} required error={formErrors[receivedField]} />
             <label className="quick-date-field">
               <span>{kind === 'EMPRESTIMO' ? 'Data do empréstimo' : 'Data de vencimento'}</span>
-              <input className="form-control fp-input" type="date" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} required />
+              <input className={`form-control fp-input ${formErrors.entry_date ? 'is-invalid' : ''}`} type="date" value={entryDate} onChange={(event) => { setEntryDate(event.target.value); setFormErrors((current) => ({ ...current, entry_date: undefined })) }} required />
+              {formErrors.entry_date && <small className="text-danger">{formErrors.entry_date}</small>}
             </label>
           </div>
           <div className="quick-entry-actions">
@@ -169,7 +180,12 @@ export default function QuickAccess() {
                 <article className="quick-entry-row" key={item.id}>
                   <div className="quick-entry-kind"><i className={`bi ${option.icon}`} /><span>{option.label}</span></div>
                   <div className="quick-entry-info"><strong>{item.client_name}</strong><small>{item.code} · {formatDate(item.entry_date)}</small></div>
-                  <strong className="quick-entry-amount">{formatBRL(item.amount)}</strong>
+                  <strong className="quick-entry-amount">
+                    <span>{formatBRL(item.amount)}</span>
+                    {item.received_amount !== null && item.received_amount !== undefined && (
+                      <small>{option.value === 'EMPRESTIMO' ? 'Recebido pelo cliente' : 'Líquido pago ao cliente'}: {formatBRL(item.received_amount)}</small>
+                    )}
+                  </strong>
                   <div className="quick-entry-row-actions">
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => complete(item)} disabled={!canWrite} title={!canWrite ? 'Seu perfil não pode completar cadastros.' : undefined}><i className="bi bi-pencil-square" /> Completar cadastro</button>
                     {canWrite && <button type="button" className="btn btn-sm btn-light text-danger" onClick={() => remove(item)} aria-label={`Remover ${item.code}`} title="Remover rascunho"><i className="bi bi-trash3" /></button>}

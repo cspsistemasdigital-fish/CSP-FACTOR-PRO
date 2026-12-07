@@ -2600,7 +2600,7 @@ small {
 .quick-kind-options { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .quick-kind-option { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.8rem; color: var(--fp-muted); background: var(--fp-surface-2); border: 1px solid var(--fp-border); border-radius: 10px; font-size: 0.8rem; font-weight: 650; }
 .quick-kind-option.active { color: #fff; background: var(--fp-green); border-color: var(--fp-green); }
-.quick-entry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.85rem; }
+.quick-entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0.85rem; }
 .quick-entry-grid label, .quick-client-field > label { display: block; margin-bottom: 0.35rem; color: var(--fp-muted); font-size: 0.7rem; font-weight: 700; }
 .quick-client-field { position: relative; min-width: 0; }
 .quick-client-suggestions { position: absolute; z-index: 5; top: calc(100% + 3px); right: 0; left: 0; display: grid; max-height: 220px; overflow: auto; background: var(--fp-surface); border: 1px solid var(--fp-border); border-radius: 10px; box-shadow: var(--fp-shadow-md); }
@@ -2618,7 +2618,8 @@ small {
 .quick-entry-info { display: grid; gap: 0.12rem; min-width: 0; }
 .quick-entry-info strong { overflow: hidden; color: var(--fp-text); font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
 .quick-entry-info small { color: var(--fp-muted); font-size: 0.67rem; }
-.quick-entry-amount { white-space: nowrap; font-size: 0.8rem; }
+.quick-entry-amount { display: grid; gap: 0.15rem; text-align: right; white-space: nowrap; font-size: 0.8rem; }
+.quick-entry-amount small { color: var(--fp-muted); font-size: 0.66rem; font-weight: 500; }
 .quick-entry-row-actions { display: flex; gap: 0.4rem; }
 
 /* --------------------------------------------------------------------------
@@ -5890,6 +5891,7 @@ select.fp-input,
   .quick-entry-kind { grid-column: 1 / -1; }
   .quick-entry-info { grid-column: 1; }
   .quick-entry-amount { grid-column: 2; grid-row: 2; }
+  .quick-entry-amount small { max-width: 14rem; white-space: normal; }
   .quick-entry-row-actions { grid-column: 1 / -1; }
   .quick-entry-row-actions .btn-primary { flex: 1; }
 

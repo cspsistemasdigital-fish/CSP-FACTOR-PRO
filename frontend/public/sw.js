@@ -2,7 +2,7 @@
  * Caches only static application shell assets. Financial data (API responses)
  * is never cached - every request to /api is network-only.
  */
-const VERSION = 'factorpro-v2'
+const VERSION = 'factorpro-v3'
 const SHELL_CACHE = `${VERSION}-shell`
 const ASSET_CACHE = `${VERSION}-assets`
 const SHELL_ASSETS = [

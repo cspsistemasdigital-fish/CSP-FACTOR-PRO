@@ -21,6 +21,8 @@ class QuickEntry(TimestampMixin, SoftDeleteMixin, db.Model):
     client_id = db.Column(db.Integer, db.ForeignKey("clients.id"), nullable=True, index=True)
     client_name = db.Column(db.String(180), nullable=False, index=True)
     amount = db.Column(db.Numeric(15, 2), nullable=False)
+    # Value delivered to the client: net for cheques/boletos, received for loans.
+    received_amount = db.Column(db.Numeric(15, 2), nullable=True)
     entry_date = db.Column(db.Date, nullable=False, index=True)
     completed = db.Column(db.Boolean, nullable=False, default=False, index=True)
     completed_entity_id = db.Column(db.Integer, nullable=True)
@@ -33,6 +35,7 @@ class QuickEntry(TimestampMixin, SoftDeleteMixin, db.Model):
             "client_id": self.client_id,
             "client_name": self.client_name,
             "amount": money(self.amount),
+            "received_amount": money(self.received_amount),
             "entry_date": iso(self.entry_date),
             "completed": bool(self.completed),
             "completed_entity_id": self.completed_entity_id,

@@ -62,6 +62,18 @@ def create_quick_entry():
     except ValidationError as exc:
         errors.update(exc.errors)
         amount = None
+    received_field = "received_amount" if kind == QuickEntryKind.LOAN else "net_amount"
+    try:
+        received_amount = parse_money(
+            payload.get(received_field),
+            received_field,
+            required=True,
+            allow_zero=True,
+            label=("o valor recebido pelo cliente" if kind == QuickEntryKind.LOAN else "o valor líquido pago ao cliente"),
+        )
+    except ValidationError as exc:
+        errors.update(exc.errors)
+        received_amount = None
     try:
         entry_date = parse_date(payload.get("entry_date"), "entry_date", label="a data")
     except ValidationError as exc:
@@ -76,6 +88,7 @@ def create_quick_entry():
         client_id=client_id,
         client_name=client_name,
         amount=amount,
+        received_amount=received_amount,
         entry_date=entry_date,
         created_by_id=g.current_user.id,
         updated_by_id=g.current_user.id,

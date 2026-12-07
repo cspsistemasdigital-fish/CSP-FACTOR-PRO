@@ -148,8 +148,15 @@ export default function EmprestimoForm() {
   useEffect(() => {
     if (editing || !quickEntry) return
     const amount = String(quickEntry.amount ?? '')
+    const receivedAmount = String(quickEntry.received_amount ?? '')
     const loanDate = quickEntry.entry_date || todayISO()
-    setForm((current) => ({ ...current, loan_date: loanDate, loan_amount: amount }))
+    setForm((current) => ({
+      ...current,
+      loan_date: loanDate,
+      loan_amount: amount,
+      received_amount: receivedAmount,
+      profit_amount: calculateProfit(amount, receivedAmount),
+    }))
     const nextConfig = { ...EMPTY_CONFIG }
     setConfig(nextConfig)
     setInstallments(buildSchedule(amount, nextConfig))
