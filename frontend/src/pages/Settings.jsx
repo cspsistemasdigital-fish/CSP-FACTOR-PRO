@@ -271,6 +271,8 @@ export default function Settings() {
   const [runningBackup, setRunningBackup] = useState(false)
   const [deletingBackup, setDeletingBackup] = useState('')
   const [importingBackup, setImportingBackup] = useState(false)
+  const [backupExportDirectory, setBackupExportDirectory] = useState(null)
+  const [exportingBackup, setExportingBackup] = useState(false)
 
   const loadBackup = useCallback(async () => {
     if (!isAdmin) return
@@ -361,6 +363,62 @@ export default function Settings() {
       await settingsApi.downloadBackup(name, format)
     } catch (error) {
       toast.error('Não foi possível baixar o backup', apiError(error).message)
+    }
+  }
+
+  const chooseBackupExportDirectory = async () => {
+    if (typeof window.showDirectoryPicker !== 'function') {
+      toast.warning('Seleção de pasta indisponível', 'Use Chrome ou Edge atualizado para escolher uma pasta. Os arquivos exportados podem ser salvos pela pasta Downloads do navegador.')
+      return
+    }
+    try {
+      const directory = await window.showDirectoryPicker({ mode: 'readwrite' })
+      setBackupExportDirectory(directory)
+      toast.success('Pasta selecionada', directory.name)
+    } catch (error) {
+      if (error.name !== 'AbortError') toast.error('Não foi possível selecionar a pasta', error.message)
+    }
+  }
+
+  const exportBackupFiles = async () => {
+    const canChooseDirectory = typeof window.showDirectoryPicker === 'function'
+    if (canChooseDirectory && !backupExportDirectory) {
+      toast.warning('Selecione uma pasta', 'Escolha primeiro onde deseja salvar os arquivos.')
+      return
+    }
+    setExportingBackup(true)
+    const stamp = new Date().toISOString().replace('T', '-').replace(/[:.Z]/g, '')
+    const saved = []
+    try {
+      for (const format of ['json', 'xlsx']) {
+        const { data } = await settingsApi.exportBackup(format)
+        const filename = `factorpro-dados-${stamp}.${format}`
+        if (backupExportDirectory) {
+          const fileHandle = await backupExportDirectory.getFileHandle(filename, { create: true })
+          const writable = await fileHandle.createWritable()
+          await writable.write(data)
+          await writable.close()
+        } else {
+          const url = window.URL.createObjectURL(data)
+          const anchor = document.createElement('a')
+          anchor.href = url
+          anchor.download = filename
+          document.body.appendChild(anchor)
+          anchor.click()
+          anchor.remove()
+          window.setTimeout(() => window.URL.revokeObjectURL(url), 2000)
+        }
+        saved.push(format.toUpperCase())
+      }
+      toast.success('Exportação concluída', `${saved.join(' e ')} salvos com todas as tabelas e dados cadastrados.`)
+    } catch (error) {
+      let message = apiError(error).message
+      if (error.response?.data instanceof Blob) {
+        try { message = JSON.parse(await error.response.data.text()).message || message } catch { /* keep generic message */ }
+      }
+      toast.error(saved.length ? `Exportação parcial (${saved.join(', ')})` : 'Não foi possível exportar o backup', message)
+    } finally {
+      setExportingBackup(false)
     }
   }
 
@@ -1068,6 +1126,37 @@ export default function Settings() {
                             <><i className="bi bi-hdd-stack" /> Criar backup agora</>
                           )}
                         </button>
+                      </div>
+                      <div className="backup-export-block">
+                        <div className="backup-export-copy">
+                          <i className="bi bi-folder-symlink" aria-hidden="true" />
+                          <div>
+                            <strong>Exportar uma cópia para o computador</strong>
+                            <small>Gera um JSON e uma planilha Excel com todas as tabelas do aplicativo: cheques, boletos, empréstimos, clientes, filtros de relatórios e configurações. Os arquivos contêm informações financeiras; escolha uma pasta protegida.</small>
+                          </div>
+                        </div>
+                        {typeof window.showDirectoryPicker === 'function' && (
+                          <button type="button" className="btn btn-outline-secondary" onClick={chooseBackupExportDirectory} disabled={exportingBackup}>
+                            <i className="bi bi-folder2-open" /> Selecionar pasta
+                          </button>
+                        )}
+                        {backupExportDirectory && (
+                          <span className="backup-export-path" title={backupExportDirectory.name}>
+                            Pasta selecionada: <strong>{backupExportDirectory.name}</strong>
+                          </span>
+                        )}
+                        <button type="button" className="btn btn-outline-success" onClick={exportBackupFiles} disabled={exportingBackup || (typeof window.showDirectoryPicker === 'function' && !backupExportDirectory)}>
+                          {exportingBackup ? (
+                            <><span className="spinner-border spinner-border-sm me-2" aria-hidden="true" /> Exportando…</>
+                          ) : (
+                            <><i className="bi bi-download" /> Exportar JSON e Excel</>
+                          )}
+                        </button>
+                        <small className="backup-export-hint">
+                          {schedulerMode === 'vercel_cron'
+                            ? 'Esta cópia não inclui fotos/anexos. Na Vercel, cada arquivo exportado precisa ter até 4 MB; para escolher a pasta, use Chrome ou Edge atualizado.'
+                            : 'Esta cópia não inclui fotos/anexos; o pacote ZIP continua disponível para guardar também os arquivos enviados. Se a seleção de pasta não estiver disponível, o navegador fará o download normal.'}
+                        </small>
                       </div>
                       <div className="backup-import-block">
                         <Field

@@ -18,6 +18,7 @@ from ..models import AuditAction, Setting, User
 from ..services.audit import log_action
 from ..services.backup import (
     BACKUP_DEFAULTS,
+    build_backup_export,
     create_backup,
     delete_backup,
     get_backup_config,
@@ -520,6 +521,27 @@ def download_backup(name: str):
             max_age=0,
         )
     return send_file(candidate, as_attachment=True, download_name=name, max_age=0)
+
+
+@bp.get("/backup/export/<output_format>")
+@auth_required(Role.ADMIN)
+def export_backup_data(output_format: str):
+    """Export every database table as a standalone JSON file or workbook."""
+    if output_format not in {"json", "xlsx"}:
+        return error("Escolha o formato JSON ou XLSX.", 422)
+    try:
+        payload, mimetype, filename = build_backup_export(output_format)
+    except Exception:
+        current_app.logger.exception("Falha ao exportar os dados do backup")
+        return error("Não foi possível exportar os dados do aplicativo.", 500)
+    if current_app.config.get("VERCEL_DEPLOYMENT") and len(payload) > 4 * 1024 * 1024:
+        return error(
+            "O arquivo de dados ultrapassa o limite de resposta direta da Vercel. Para volumes maiores, é necessário habilitar armazenamento externo para exportações.",
+            413,
+        )
+    response = send_file(BytesIO(payload), mimetype=mimetype, as_attachment=True, download_name=filename, max_age=0)
+    response.headers["X-Backup-Export-Format"] = output_format
+    return response
 
 
 @bp.post("/backup/import")

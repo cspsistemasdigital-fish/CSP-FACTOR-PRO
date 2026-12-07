@@ -170,6 +170,8 @@ export const settingsApi = {
   backupStatus: () => api.get('/settings/backup'),
   saveBackup: (payload) => api.put('/settings/backup', payload),
   runBackup: () => api.post('/settings/backup/run?download=1', null, { responseType: 'blob' }),
+  exportBackup: (format) =>
+    api.get(`/settings/backup/export/${format}`, { responseType: 'blob' }),
   downloadBackup: (name, format = 'zip') =>
     downloadProtectedFile(
       `/settings/backup/${encodeURIComponent(name)}/download`,

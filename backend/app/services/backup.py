@@ -163,6 +163,23 @@ def _xlsx_backup(payload: dict) -> bytes:
     return output.getvalue()
 
 
+def build_backup_export(output_format: str) -> tuple[bytes, str, str]:
+    """Build a complete database export without attachments for direct download."""
+    payload = _database_payload()
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    if output_format == "json":
+        content = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+        return content, "application/json; charset=utf-8", f"factorpro-dados-{stamp}.json"
+    if output_format == "xlsx":
+        content = _xlsx_backup(payload)
+        return (
+            content,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            f"factorpro-dados-{stamp}.xlsx",
+        )
+    raise ValueError("Formato de exportação inválido.")
+
+
 def _write_database_snapshot(destination: Path) -> str:
     """Dump the database to *destination* and return the archive entry name."""
     uri = current_app.config["SQLALCHEMY_DATABASE_URI"]

@@ -55,8 +55,8 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    dias Ã s 06:00 UTC (aproximadamente 03:00 em BrasÃ­lia); a rota exige o secret
    `CRON_SECRET`. O backup enviado por e-mail Ã© a cÃ³pia persistente fora do `/tmp`.
    Sem `CRON_SECRET`, apenas os backups manuais funcionam. Functions da Vercel limitam
-   request e response a 4,5 MB: importaÃ§Ãµes diretas sÃ£o limitadas a 4 MB e pacotes
-   maiores devem ser recebidos pelo e-mail de backup ou por armazenamento de objetos.
+   request e response a 4,5 MB: importacoes e exportacoes JSON/XLSX diretas sao
+   limitadas a 4 MB por arquivo; exportacoes incluem tabelas, sem anexos. ZIPs maiores precisam de e-mail ou armazenamento de objetos.
    O frontend usa `/api` no mesmo dominio por padrao.
 
    O Supabase fornece o banco de dados, mas não configura automaticamente o SMTP

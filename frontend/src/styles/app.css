@@ -4884,6 +4884,63 @@ select.fp-input,
   font-size: 0.68rem;
 }
 
+.backup-export-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding: 0.85rem;
+  background: var(--fp-surface-2);
+  border: 1px solid var(--fp-border);
+  border-radius: 12px;
+}
+
+.backup-export-copy {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: flex-start;
+  gap: 0.7rem;
+  color: var(--fp-text);
+}
+
+.backup-export-copy > i {
+  color: var(--fp-green-text);
+  font-size: 1.2rem;
+}
+
+.backup-export-copy > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.backup-export-copy strong {
+  font-size: 0.9rem;
+}
+
+.backup-export-copy small,
+.backup-export-hint,
+.backup-export-path {
+  color: var(--fp-muted);
+  font-size: 0.76rem;
+}
+
+.backup-export-hint {
+  flex: 1 1 100%;
+}
+
+.backup-export-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 576px) {
+  .backup-export-block > .btn {
+    flex: 1 1 100%;
+  }
+}
+
 /* --------------------------------------------------------------------------
    Admin
    -------------------------------------------------------------------------- */
