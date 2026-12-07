@@ -97,7 +97,7 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    powershell -ExecutionPolicy Bypass -File .\deploy\migrate-supabase.ps1
    ```
 
-   O script imprime a revisão atual ao concluir. Deve ser `4e6f8a1b2c3d`. Só então
+   O script imprime a revisão atual ao concluir. Deve ser `7d3a2b1c9e40`. Só então
    execute `deploy/supabase-admin.sql` no SQL
    Editor. O erro `relation public.users does not exist` significa que essa etapa
    de migração ainda não foi aplicada; não crie apenas `users` manualmente, pois o

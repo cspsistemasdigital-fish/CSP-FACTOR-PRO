@@ -10,6 +10,12 @@ Diagnóstico Vercel mais recente (05/12): após configurar as secrets, `/api/hea
 
 ### Ajustes de interface mais recentes (07/12/2026)
 
+- URL principal informada e checada: `https://csp-controlesfinanceiros.vercel.app/`. `/api/health` respondeu HTTP 200 (`status: ok`, app `CSP - GESTAO`); a implementacao de `get_brand()` consulta `settings`, logo o backend conseguiu executar uma consulta SQL no banco configurado. `/api/alerts` respondeu 401 sem token (esperado). Isso nao identifica por si so o host/projeto do banco nem valida rotas autenticadas como dashboard/relatorios; para esse diagnostico precisa do caminho afetado e log de Function sem segredos/PII ou acesso autorizado ja autenticado.
+
+- URL fornecida para a revisao: `https://csp-controlesfinanceiros-git-main-cspsistemasdigital-4234.vercel.app/`. GET e HEAD para `/`, `/api/health` e `/api/alerts` recebem `302` para `vercel.com/sso-api` (Deployment Protection). Assim, o app Flask e o banco nao foram alcancados; nao alegar validacao remota nem alterar dados de producao sem acesso por mecanismo autorizado.
+
+- O usuario informa que concluiu deploy e cadastrou a senha do banco; a verificacao remota ainda depende do URL publico atual da Vercel, ausente neste workspace. O CLI Supabase disponivel nao lista `mhcwqeymizxkcbrwslyx`. O endpoint legado `factor-pro.onrender.com` expirou a consulta de saude em 20s e nao foi usado como alvo (piloto Render/Neon). Revisao requerida: `7d3a2b1c9e40`. Nao solicitar senha no chat.
+
 - Em telas de celular, os filtros das listagens, dashboard, relatórios, auditoria e seleção de títulos no recebimento ficam recolhidos em um botão “Filtros”; em telas maiores permanecem visíveis.
 - O atendente virtual fecha após abrir a página solicitada por texto, voz ou atalho.
 - Build frontend validado após permitir a leitura do diretório pai pelo esbuild.
@@ -17,6 +23,7 @@ Diagnóstico Vercel mais recente (05/12): após configurar as secrets, `/api/hea
 - `Acesso Rápido` usa a tabela `quick_entries` e a migração `7d3a2b1c9e40`: rascunhos guardam tipo, cliente opcional, valor e data; completar cria o registro normal e marca o rascunho concluído. Nome sem cliente cadastrado permanece como texto provisório, sem documento fictício.
 - `/api/alerts` também devolve vencimentos de hoje de cheques, boletos e parcelas de empréstimo; `GlobalAlerts` permite fechar o painel inteiro e reabri-lo pelo sino.
 - Correção do erro HTTP 500 local: SQLite atualizado até `7d3a2b1c9e40`. A tabela `agenda_events` já existia com estrutura e índices corretos sem revisão Alembic; após verificar, a revisão foi alinhada sem recriar ou apagar a tabela. `build_alerts()` usa `date.today()` para não depender da base IANA `zoneinfo` ausente em algumas instalações Windows.
+- O erro do usuário persiste na aplicação Supabase/Vercel: o SQLite local não é o banco de produção. O CLI Supabase disponível está autenticado em uma conta que não lista o project ref `mhcwqeymizxkcbrwslyx`, e `backend/.env` não contém URL PostgreSQL nem senha. Não executar `stamp` nem tentar conexões em outro projeto; autenticar a CLI no projeto correto ou usar `deploy/migrate-supabase.ps1` com a senha oculta. A revisão exigida agora é `7d3a2b1c9e40` (a fila quick_entries foi adicionada depois da documentação anterior).
 
 ---
 
