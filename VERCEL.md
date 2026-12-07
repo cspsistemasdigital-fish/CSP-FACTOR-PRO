@@ -26,7 +26,7 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    - `FLASK_ENV=production`
    - `DATABASE_URL=postgresql+psycopg2://...` para PostgreSQL gerenciado
    - `SECRET_KEY` e `JWT_SECRET_KEY` fortes e independentes
-   - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD` e
+    - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD` e
      `MAIL_DEFAULT_SENDER` para confirmação de cadastro, recuperação de senha e envio de relatórios
    - `FRONTEND_BASE_URL=https://seu-projeto.vercel.app` (ajuste para o dominio proprio)
    - `EXPOSE_RESET_TOKEN=false`
@@ -71,14 +71,17 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    MAIL_SERVER=smtp.gmail.com
    MAIL_PORT=587
    MAIL_USE_TLS=true
+    MAIL_USE_SSL=false
    MAIL_USERNAME=claudionorpeixinhoweb@gmail.com
-   MAIL_PASSWORD=<senha de app do Google>
+    MAIL_PASSWORD=<senha de app do Google, sem espaços>
    MAIL_DEFAULT_SENDER=FACTOR PRO <claudionorpeixinhoweb@gmail.com>
    ```
 
    Gere uma senha de app na Conta Google com a verificação em duas etapas ativa;
    não use a senha normal da conta. Cadastre-a somente no campo `MAIL_PASSWORD`
    das variáveis de ambiente da Vercel, nunca no repositório ou no chat.
+    Alternativamente, Gmail aceita `MAIL_PORT=465` com `MAIL_USE_SSL=true` e
+    `MAIL_USE_TLS=false`. Ao mudar as variáveis, faça um novo deploy.
 
 6. Aplique primeiro todas as migrações ao Supabase usando uma conexão ao banco
    acessível pelo terminal. Na raiz do repositório, execute o script; ele usa o

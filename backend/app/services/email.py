@@ -61,22 +61,7 @@ def send_text_email(to_email: str, subject: str, body: str, name: str | None = N
     message["To"] = formataddr((name or to_email, to_email))
     message.set_content(body)
 
-    host = current_app.config["MAIL_SERVER"]
-    port = int(current_app.config.get("MAIL_PORT", 587))
-    timeout = int(current_app.config.get("MAIL_TIMEOUT_SECONDS", 10))
-
-    if current_app.config.get("MAIL_USE_TLS"):
-        with smtplib.SMTP(host, port, timeout=timeout) as server:
-            server.ehlo()
-            server.starttls(context=ssl.create_default_context())
-            server.ehlo()
-            _authenticate(server)
-            server.send_message(message)
-    else:
-        with smtplib.SMTP(host, port, timeout=timeout) as server:
-            server.ehlo()
-            _authenticate(server)
-            server.send_message(message)
+    _deliver_smtp_message(message)
     return True
 
 
@@ -102,21 +87,7 @@ def send_backup_email(to_email: str, filename: str, payload: bytes) -> bool:
         filename=filename,
     )
 
-    host = current_app.config["MAIL_SERVER"]
-    port = int(current_app.config.get("MAIL_PORT", 587))
-    timeout = int(current_app.config.get("MAIL_TIMEOUT_SECONDS", 10))
-    if current_app.config.get("MAIL_USE_TLS"):
-        with smtplib.SMTP(host, port, timeout=timeout) as server:
-            server.ehlo()
-            server.starttls(context=ssl.create_default_context())
-            server.ehlo()
-            _authenticate(server)
-            server.send_message(message)
-    else:
-        with smtplib.SMTP(host, port, timeout=timeout) as server:
-            server.ehlo()
-            _authenticate(server)
-            server.send_message(message)
+    _deliver_smtp_message(message)
     return True
 
 
@@ -162,6 +133,75 @@ def send_email_verification_email(to_email: str, name: str, verification_url: st
 
 
 def _authenticate(server: smtplib.SMTP) -> None:
-    username = current_app.config.get("MAIL_USERNAME")
+    username = (current_app.config.get("MAIL_USERNAME") or "").strip()
     if username:
-        server.login(username, current_app.config.get("MAIL_PASSWORD", ""))
+        password = (current_app.config.get("MAIL_PASSWORD") or "").strip()
+        host = (current_app.config.get("MAIL_SERVER") or "").lower()
+        if host in {"smtp.gmail.com", "smtp.googlemail.com"}:
+            # Google displays app passwords in groups; SMTP expects the 16 characters only.
+            password = "".join(password.split())
+        if not password:
+            raise RuntimeError("MAIL_USERNAME foi configurado, mas MAIL_PASSWORD está vazio.")
+        server.login(username, password)
+
+
+def _deliver_smtp_message(message: EmailMessage) -> None:
+    """Send via STARTTLS (587) or implicit TLS (normally 465), with one safe auth retry."""
+    host = current_app.config["MAIL_SERVER"]
+    port = int(current_app.config.get("MAIL_PORT", 587))
+    timeout = max(10, int(current_app.config.get("MAIL_TIMEOUT_SECONDS", 30)))
+    use_ssl = bool(current_app.config.get("MAIL_USE_SSL")) or port == 465
+    use_tls = bool(current_app.config.get("MAIL_USE_TLS", True)) and not use_ssl
+
+    for attempt in range(2):
+        stage = "conexão"
+        try:
+            if use_ssl:
+                with smtplib.SMTP_SSL(
+                    host,
+                    port,
+                    timeout=timeout,
+                    context=ssl.create_default_context(),
+                ) as server:
+                    stage = "autenticação"
+                    server.ehlo()
+                    _authenticate(server)
+                    stage = "envio"
+                    server.send_message(message)
+            else:
+                with smtplib.SMTP(host, port, timeout=timeout) as server:
+                    server.ehlo()
+                    if use_tls:
+                        server.starttls(context=ssl.create_default_context())
+                        server.ehlo()
+                    stage = "autenticação"
+                    _authenticate(server)
+                    stage = "envio"
+                    server.send_message(message)
+            return
+        except smtplib.SMTPServerDisconnected as exc:
+            if stage == "autenticação" and attempt == 0:
+                current_app.logger.warning(
+                    "Servidor SMTP encerrou a conexão durante a autenticação; tentando uma nova conexão."
+                )
+                continue
+            if stage == "autenticação":
+                raise RuntimeError(
+                    f"O servidor SMTP {host}:{port} encerrou a conexão durante a autenticação. "
+                    "Confira MAIL_USERNAME, MAIL_PASSWORD e o modo TLS/SSL. Para Gmail, use "
+                    "smtp.gmail.com:587 com STARTTLS ou :465 com SSL e uma senha de app."
+                ) from exc
+            if stage == "envio":
+                raise RuntimeError(
+                    f"O servidor SMTP {host}:{port} encerrou a conexão durante o envio. "
+                    "Confira o limite de tamanho permitido pelo provedor."
+                ) from exc
+            raise RuntimeError(
+                f"Não foi possível manter conexão com o servidor SMTP {host}:{port}. "
+                "Confira o host, a porta e a configuração TLS/SSL."
+            ) from exc
+        except smtplib.SMTPAuthenticationError as exc:
+            raise RuntimeError(
+                "O servidor SMTP rejeitou a autenticação. Confira MAIL_USERNAME e MAIL_PASSWORD; "
+                "para Gmail, use o endereço completo e uma senha de app, não a senha normal da conta."
+            ) from exc

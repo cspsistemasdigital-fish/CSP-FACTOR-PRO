@@ -230,7 +230,7 @@ def _send_backup_copy(path: Path, config: dict) -> tuple[bool, str]:
         if not send_backup_email(recipient, path.name, path.read_bytes()):
             return False, "E-mail não enviado: configure o SMTP do aplicativo."
     except Exception as exc:
-        logger.exception("Falha ao enviar cópia de backup por e-mail")
+        logger.warning("Falha ao enviar cópia de backup por e-mail: %s", exc)
         return False, f"Backup criado, mas o e-mail falhou: {str(exc)[:180]}"
     return True, ""
 

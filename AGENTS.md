@@ -240,9 +240,9 @@ Variáveis em `backend/.env` (copiar de `.env.example`; **nunca versionar** `.en
 | `MASTER_ADMIN_NAME/EMAIL/PASSWORD`                       | Administrador Master / claudionorpeixinhoweb@gmail.com / @Pitico | conta criada por `flask seed`; usar secrets próprios em produção |
 | `EXPOSE_RESET_TOKEN`                                      | `true` (dev)                                         | em produção o token **não** é retornado                      |
 | `FRONTEND_BASE_URL`                                       | `http://127.0.0.1:5000`                              | base do link de recuperação (`/redefinir-senha?token=...`)   |
-| `MAIL_SERVER` / `MAIL_PORT` / `MAIL_USE_TLS`              | vazio / 587 / true                                   | **obrigatório em produção**; sem ele nenhum e-mail é enviado |
+| `MAIL_SERVER` / `MAIL_PORT` / `MAIL_USE_TLS` / `MAIL_USE_SSL` | vazio / 587 / true / false                     | **obrigatório em produção**; 587 usa STARTTLS, 465 usa SSL |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_DEFAULT_SENDER` | vazio / vazio / FACTOR PRO `<no-reply@…>`            | credenciais SMTP e remetente                                 |
-| `MAIL_TIMEOUT_SECONDS`                                    | 10                                                   | tempo máximo de conexão SMTP                                 |
+| `MAIL_TIMEOUT_SECONDS`                                    | 30                                                   | timeout das operações SMTP                                   |
 | `RATE_LIMIT_STORAGE_URL`                                  | vazio (memória)                                      | `redis://…` para throttling compartilhado entre instâncias   |
 | `BACKUP_FOLDER`                                           | `instance/backups`                                   | pasta dos arquivos ZIP (não versionar)                       |
 | `BACKUP_SCHEDULER_ENABLED`                                | `true`                                               | `false` em testes; preferências diárias ficam em `settings`  |
