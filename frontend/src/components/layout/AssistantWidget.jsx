@@ -110,6 +110,9 @@ export default function AssistantWidget() {
           makeMessage('assistant', `Abrindo ${target.label} para você.`, { to: target.to }),
         ])
         navigate(target.to)
+        recognitionRef.current?.stop()
+        setListening(false)
+        setOpen(false)
         return
       }
 
@@ -203,7 +206,7 @@ export default function AssistantWidget() {
               <div key={message.id} className={`assistant-message ${message.role}`}>
                 <span>{message.text}</span>
                 {message.to && (
-                  <button type="button" className="assistant-link" onClick={() => navigate(message.to)}>
+                  <button type="button" className="assistant-link" onClick={() => { navigate(message.to); setOpen(false) }}>
                     Abrir página <i className="bi bi-arrow-right" />
                   </button>
                 )}

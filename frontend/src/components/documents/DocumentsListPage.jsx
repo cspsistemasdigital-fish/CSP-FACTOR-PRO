@@ -13,6 +13,7 @@ import ClientSelect from '../form/ClientSelect'
 import { ErrorBlock, LoadingBlock } from '../ui/Feedback'
 import useDebouncedValue from '../../hooks/useDebouncedValue'
 import { formatBRL, formatNumber } from '../../utils/format'
+import MobileFilterDisclosure from '../ui/MobileFilterDisclosure'
 
 const SORTS = [
   { value: 'operation_date', label: 'Data da operação' },
@@ -167,6 +168,7 @@ export default function DocumentsListPage({ config }) {
         />
       </div>
 
+      <MobileFilterDisclosure>
       <div className="filter-bar">
         <div className="filter-fields">
           <div className="filter-search">
@@ -306,6 +308,7 @@ export default function DocumentsListPage({ config }) {
           </div>
         )}
       </div>
+      </MobileFilterDisclosure>
 
       {loading && !items.length ? (
         <LoadingBlock label="Carregando documentos…" />

@@ -14,6 +14,7 @@ import ClientSelect from '../../components/form/ClientSelect'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/Feedback'
 import useDebouncedValue from '../../hooks/useDebouncedValue'
 import { formatBRL, formatDate, formatNumber } from '../../utils/format'
+import MobileFilterDisclosure from '../../components/ui/MobileFilterDisclosure'
 
 const SORTS = [
   { value: 'operation_date', label: 'Data da operação' },
@@ -171,6 +172,7 @@ export default function OperacoesList() {
         />
       </div>
 
+      <MobileFilterDisclosure>
       <div className="filter-bar">
         <div className="filter-fields">
           <div className="filter-search">
@@ -261,6 +263,7 @@ export default function OperacoesList() {
           </div>
         )}
       </div>
+      </MobileFilterDisclosure>
 
       {loading && !items.length ? (
         <LoadingBlock label="Carregando operações…" />

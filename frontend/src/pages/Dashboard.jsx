@@ -21,6 +21,7 @@ import {
   presetRange,
   todayISO,
 } from '../utils/format'
+import MobileFilterDisclosure from '../components/ui/MobileFilterDisclosure'
 
 const PRESETS = [
   { key: 'all', label: 'Tudo' },
@@ -267,6 +268,7 @@ export default function Dashboard() {
         </Link>
       </PageHeader>
 
+      <MobileFilterDisclosure>
       <form className="filter-bar" onSubmit={applyFilters}>
         <div className="preset-row" role="group" aria-label="Períodos rápidos">
           {PRESETS.map((item) => (
@@ -328,6 +330,7 @@ export default function Dashboard() {
           )}
         </div>
       </form>
+      </MobileFilterDisclosure>
 
       {error && !loading && <ErrorBlock message={error} onRetry={load} />}
 

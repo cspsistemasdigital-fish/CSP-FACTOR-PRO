@@ -14,6 +14,7 @@ import { ErrorBlock, LoadingBlock } from '../../components/ui/Feedback'
 import useDebouncedValue from '../../hooks/useDebouncedValue'
 import { useBrand } from '../../context/BrandContext'
 import { formatBRL, formatDocument, formatNumber, formatPhone, onlyDigits } from '../../utils/format'
+import MobileFilterDisclosure from '../../components/ui/MobileFilterDisclosure'
 
 const SORT_OPTIONS = [
   { value: 'name', label: 'Nome' },
@@ -218,6 +219,7 @@ export default function ClientsList() {
         />
       </div>
 
+      <MobileFilterDisclosure>
       <div className="filter-bar">
         <div className="filter-fields">
           <div className="filter-search">
@@ -296,6 +298,7 @@ export default function ClientsList() {
           )}
         </div>
       </div>
+      </MobileFilterDisclosure>
 
       {loading && !items.length ? (
         <LoadingBlock label="Carregando clientes…" />

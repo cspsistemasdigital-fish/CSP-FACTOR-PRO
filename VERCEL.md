@@ -79,16 +79,16 @@ rotas da aplicacao. As demais requisicoes vao para o frontend.
    Se copiar outra connection string de **Supabase > Connect**, defina-a em
    `DATABASE_URL` antes de executar. A chave `sb_publishable_...` é para APIs públicas
    do cliente, não é uma URL nem uma credencial para migrar diretamente o PostgreSQL.
-    **Não execute `supabase_schema.sql` para este backend Flask.** Esse arquivo cria
-    uma estrutura alternativa com Supabase Auth (`profiles`, chaves UUID e RLS),
-    incompatível com as tabelas e migrações Alembic usadas pelo Flask (`users`, IDs
-    inteiros e Flask-JWT). Se esse SQL já foi executado, pare aqui e confira o schema
-    existente antes de tentar novas migrações; não apague tabelas nem use `stamp`.
-    Se o banco estiver vazio, confira os contadores e use primeiro
-    `deploy/reset-supabase-flask-schema.sql`; ele aborta se detectar qualquer dado ou
-    indício de migrações Flask já iniciadas. O script remove as quatro políticas
-    `factorpro_storage_*` que dependem das funções antigas, mas preserva o bucket e os
-    arquivos do Storage. Só depois execute o script de migração.
+   **Não execute `supabase_schema.sql` para este backend Flask.** Esse arquivo cria
+   uma estrutura alternativa com Supabase Auth (`profiles`, chaves UUID e RLS),
+   incompatível com as tabelas e migrações Alembic usadas pelo Flask (`users`, IDs
+   inteiros e Flask-JWT). Se esse SQL já foi executado, pare aqui e confira o schema
+   existente antes de tentar novas migrações; não apague tabelas nem use `stamp`.
+   Se o banco estiver vazio, confira os contadores e use primeiro
+   `deploy/reset-supabase-flask-schema.sql`; ele aborta se detectar qualquer dado ou
+   indício de migrações Flask já iniciadas. O script remove as quatro políticas
+   `factorpro_storage_*` que dependem das funções antigas, mas preserva o bucket e os
+   arquivos do Storage. Só depois execute o script de migração.
    O script muda para `backend/` antes de invocar
    Flask-Migrate. Isso faz o comando encontrar `backend/migrations` e usa a
    configuração local de desenvolvimento, sem exigir SMTP para migrar:

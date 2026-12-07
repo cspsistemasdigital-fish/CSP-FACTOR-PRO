@@ -8,6 +8,7 @@ import Panel from '../../components/ui/Panel'
 import Field from '../../components/form/Field'
 import CurrencyField from '../../components/form/CurrencyField'
 import ClientSelect from '../../components/form/ClientSelect'
+import MobileFilterDisclosure from '../../components/ui/MobileFilterDisclosure'
 import EmptyState from '../../components/ui/EmptyState'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/Feedback'
 import useDebouncedValue from '../../hooks/useDebouncedValue'
@@ -293,7 +294,8 @@ export default function RecebimentoForm() {
               </div>
             )}
 
-            <div className="filter-bar doc-picker-filters">
+            <MobileFilterDisclosure>
+      <div className="filter-bar doc-picker-filters">
               <div className="filter-fields">
                 <div className="filter-search">
                   <i className="bi bi-search" />
@@ -332,6 +334,7 @@ export default function RecebimentoForm() {
                 </div>
               </div>
             </div>
+      </MobileFilterDisclosure>
 
             {docsLoading ? (
               <LoadingBlock label="Carregando documentos em aberto…" />

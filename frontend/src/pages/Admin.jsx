@@ -15,6 +15,7 @@ import Field from '../components/form/Field'
 import { ErrorBlock, LoadingBlock } from '../components/ui/Feedback'
 import useDebouncedValue from '../hooks/useDebouncedValue'
 import { formatDateTime, formatNumber, initials } from '../utils/format'
+import MobileFilterDisclosure from '../components/ui/MobileFilterDisclosure'
 
 const TABS = [
   { key: 'usuarios', label: 'Usuários', icon: 'bi-people-fill' },
@@ -503,6 +504,8 @@ export default function Admin() {
 
           {tab === 'auditoria' && (
             <>
+              <MobileFilterDisclosure>
+                <div className="audit-filter-content">
               <div className="audit-toolbar">
                 <div className="filter-search">
                   <i className="bi bi-search" />
@@ -583,6 +586,8 @@ export default function Admin() {
                   />
                 </label>
               </div>
+                </div>
+              </MobileFilterDisclosure>
 
               {auditLoading && !auditItems.length ? (
                 <LoadingBlock label="Carregando registros de auditoria…" />

@@ -13,6 +13,7 @@ import ClientSelect from '../../components/form/ClientSelect'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/Feedback'
 import useDebouncedValue from '../../hooks/useDebouncedValue'
 import { formatBRL, formatDate, formatNumber } from '../../utils/format'
+import MobileFilterDisclosure from '../../components/ui/MobileFilterDisclosure'
 
 const SORTS = [
   { value: 'receipt_date', label: 'Data do recebimento' },
@@ -155,6 +156,7 @@ export default function RecebimentosList() {
         />
       </div>
 
+      <MobileFilterDisclosure>
       <div className="filter-bar">
         <div className="filter-fields">
           <div className="filter-search">
@@ -251,6 +253,7 @@ export default function RecebimentosList() {
           </div>
         )}
       </div>
+      </MobileFilterDisclosure>
 
       {loading && !items.length ? (
         <LoadingBlock label="Carregando recebimentos…" />

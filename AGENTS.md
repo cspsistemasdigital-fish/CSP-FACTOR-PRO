@@ -8,6 +8,12 @@
 
 Diagnóstico Vercel mais recente (05/12): após configurar as secrets, `/api/health` alcançou a consulta PostgreSQL mas o Psycopg2 acusou `invalid connection option "supa"`. `backend/app/config.py` agora filtra parâmetros de query da URL para manter somente opções conhecidas pelo libpq (ex.: `sslmode`, `connect_timeout`) e ignorar metadados extras Supabase/Vercel/Prisma. Publicar a alteração e redeployar antes de validar novamente `/api/health`; não compartilhar a URL nem senha.
 
+### Ajustes de interface mais recentes (07/12/2026)
+
+- Em telas de celular, os filtros das listagens, dashboard, relatórios, auditoria e seleção de títulos no recebimento ficam recolhidos em um botão “Filtros”; em telas maiores permanecem visíveis.
+- O atendente virtual fecha após abrir a página solicitada por texto, voz ou atalho.
+- A compilação de frontend não pôde ser validada nesta sessão: esbuild reportou acesso negado ao diretório pai `../../../..`.
+
 ---
 
 ## 1. Visão geral

@@ -2014,6 +2014,33 @@ small {
   white-space: nowrap;
 }
 
+.mobile-filter-disclosure {
+  display: contents;
+  min-width: 0;
+}
+
+.mobile-filter-disclosure > summary {
+  display: none;
+}
+
+.mobile-filter-chevron {
+  margin-left: auto;
+  transition: transform 0.18s ease;
+}
+
+.mobile-filter-disclosure[open] > summary .mobile-filter-chevron {
+  transform: rotate(180deg);
+}
+
+.mobile-filter-content {
+  display: contents;
+  min-width: 0;
+}
+
+.mobile-filter-disclosure:not([open]) > .mobile-filter-content {
+  display: contents;
+}
+
 /* --------------------------------------------------------------------------
    Pagination
    -------------------------------------------------------------------------- */
@@ -5711,6 +5738,50 @@ select.fp-input,
 }
 
 @media (max-width: 767.98px) {
+  .mobile-filter-disclosure {
+    display: block;
+    margin: 0 0 0.85rem;
+  }
+
+  .mobile-filter-disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    padding: 0.65rem 0.85rem;
+    color: var(--fp-text);
+    background: var(--fp-surface);
+    border: 1px solid var(--fp-border);
+    border-radius: 10px;
+    box-shadow: var(--fp-shadow-xs);
+    font-size: 0.86rem;
+    font-weight: 650;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .mobile-filter-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile-filter-disclosure > summary:focus-visible {
+    outline: 3px solid var(--fp-green-text);
+    outline-offset: 2px;
+  }
+
+  .mobile-filter-content {
+    display: none;
+    padding-top: 0.55rem;
+  }
+
+  .mobile-filter-disclosure:not([open]) > .mobile-filter-content {
+    display: none;
+  }
+
+  .mobile-filter-disclosure[open] > .mobile-filter-content {
+    display: block;
+  }
+
   .content {
     padding-top: 1.1rem;
     padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));

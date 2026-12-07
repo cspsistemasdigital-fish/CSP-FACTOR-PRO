@@ -24,6 +24,7 @@ import {
   formatNumber,
   presetRange,
 } from '../../utils/format'
+import MobileFilterDisclosure from '../../components/ui/MobileFilterDisclosure'
 
 const PAGE_SIZE = 25
 
@@ -451,7 +452,8 @@ export default function RelatorioEmprestimos() {
           </button>
         </PageHeader>
 
-        <form className="filter-bar" onSubmit={applyFilters}>
+        <MobileFilterDisclosure>
+      <form className="filter-bar" onSubmit={applyFilters}>
           <div className="preset-row" role="group" aria-label="Períodos rápidos">
             {PRESETS.map((item) => (
               <button
@@ -550,6 +552,7 @@ export default function RelatorioEmprestimos() {
             )}
           </div>
         </form>
+      </MobileFilterDisclosure>
 
         {error && !loading && <ErrorBlock message={error} onRetry={load} />}
 
