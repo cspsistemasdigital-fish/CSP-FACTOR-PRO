@@ -52,7 +52,7 @@ export default function Register() {
       <div className="auth-card-title">
         <span className="auth-badge">Novo acesso</span>
         <h2>Cadastre-se</h2>
-        <p>Confirme seu e-mail para ativar o perfil Consultor/Visualizador.</p>
+        <p>Confirme seu e-mail. O acesso será liberado após aprovação do administrador.</p>
       </div>
       {message && <div className={`alert fp-alert ${completed ? 'alert-success' : 'alert-danger'}`} role={completed ? 'status' : 'alert'}>
         <i className={`bi ${completed ? 'bi-envelope-check-fill' : 'bi-exclamation-octagon-fill'}`} /> {message}

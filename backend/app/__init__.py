@@ -79,13 +79,37 @@ def _register_security_headers(app: Flask) -> None:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
         # microphone=(self) is required by the virtual assistant's speech
         # recognition; third-party frames remain blocked.
         response.headers.setdefault(
-            "Permissions-Policy", "geolocation=(), microphone=(self), camera=()"
+            "Permissions-Policy",
+            "geolocation=(), microphone=(self), camera=(), payment=(), usb=()",
         )
+        # CSP protects the SPA served by Flask. Inline styles are allowed because
+        # chart/UI libraries inject runtime styles; scripts remain same-origin only.
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'self'; object-src 'none'; "
+            "frame-ancestors 'none'; form-action 'self'; "
+            "img-src 'self' data: blob: https:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; "
+            "connect-src 'self' https:; "
+            "font-src 'self' data:; "
+            "worker-src 'self' blob:; "
+            "manifest-src 'self'; "
+            "media-src 'self' blob:",
+        )
+        if request.is_secure or app.config.get("JWT_COOKIE_SECURE"):
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         if request.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("Pragma", "no-cache")
         return response
 
 
@@ -196,8 +220,17 @@ def create_app(config_name: str | None = None) -> Flask:
                 "Produção exige PostgreSQL. Configure DATABASE_URL ou conecte "
                 "as variáveis POSTGRES_URL_* do Supabase/Vercel."
             )
-        if app.config["SECRET_KEY"].startswith("dev-"):
-            raise RuntimeError("Produção exige SECRET_KEY própria no arquivo .env.")
+        secret_key = str(app.config.get("SECRET_KEY") or "")
+        jwt_secret = str(app.config.get("JWT_SECRET_KEY") or "")
+        if secret_key.startswith("dev-") or len(secret_key) < 32:
+            raise RuntimeError("Produção exige SECRET_KEY forte (mínimo 32 caracteres, valor próprio).")
+        if jwt_secret.startswith("dev-") or len(jwt_secret) < 32:
+            raise RuntimeError("Produção exige JWT_SECRET_KEY forte (mínimo 32 caracteres, valor próprio).")
+        if secret_key == jwt_secret:
+            raise RuntimeError("Produção exige SECRET_KEY e JWT_SECRET_KEY diferentes.")
+        frontend_base_url = str(app.config.get("FRONTEND_BASE_URL") or "").strip().lower()
+        if frontend_base_url and not frontend_base_url.startswith("https://"):
+            raise RuntimeError("Produção exige FRONTEND_BASE_URL com HTTPS.")
         if not app.config.get("MAIL_SERVER"):
             raise RuntimeError(
                 "Produção exige MAIL_SERVER configurado para envio das instruções "

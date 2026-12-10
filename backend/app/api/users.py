@@ -141,6 +141,14 @@ def update_user(user_id: int):
     user.role = new_role
     user.is_active = new_active
     user.updated_by_id = current_user().id
+    # Invalidate existing sessions when access is reduced/blocked or identity changes.
+    sensitive_change = (
+        before["role"] != user.role
+        or before["is_active"] != user.is_active
+        or before["email"] != user.email
+    )
+    if sensitive_change:
+        user.token_version += 1
     changes = {
         key: [before[key], getattr(user, key)]
         for key in before
@@ -165,6 +173,7 @@ def admin_reset_password(user_id: int):
         return validation_error(exc)
     user.set_password(password)
     user.must_change_password = True
+    user.token_version += 1
     user.updated_by_id = current_user().id
     log_action(
         AuditAction.PASSWORD_RESET,

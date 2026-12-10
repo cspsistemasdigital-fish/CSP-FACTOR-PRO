@@ -145,6 +145,8 @@ def test_production_requires_mail_server(monkeypatch):
         "postgresql+psycopg2://factorpro:secret@localhost:5432/factorpro",
     )
     monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "production-secret-key-with-32-bytes")
+    monkeypatch.setattr(ProductionConfig, "JWT_SECRET_KEY", "production-jwt-secret-with-32-bytes")
+    monkeypatch.setattr(ProductionConfig, "FRONTEND_BASE_URL", "https://factorpro.example.com")
     monkeypatch.setattr(ProductionConfig, "MAIL_SERVER", "")
 
     with pytest.raises(RuntimeError, match="MAIL_SERVER"):

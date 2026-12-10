@@ -165,9 +165,12 @@ class Config:
         if origin.strip()
     ]
 
-    # Login throttling
+    # Login / sensitive-action throttling
     LOGIN_MAX_ATTEMPTS = 6
     LOGIN_WINDOW_SECONDS = 300
+    AUTH_ACTION_MAX_ATTEMPTS = int(os.getenv("AUTH_ACTION_MAX_ATTEMPTS", "8"))
+    AUTH_ACTION_WINDOW_SECONDS = int(os.getenv("AUTH_ACTION_WINDOW_SECONDS", "300"))
+    RESET_PASSWORD_MAX_ATTEMPTS = int(os.getenv("RESET_PASSWORD_MAX_ATTEMPTS", "10"))
     # Optional shared store for multi-instance deployments. Leave empty to use
     # the in-memory fallback (single process only).
     RATE_LIMIT_STORAGE_URL = os.getenv("RATE_LIMIT_STORAGE_URL", "").strip()

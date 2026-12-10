@@ -93,6 +93,7 @@ Os únicos valores derivados são **comparações** usadas para alertas:
 ```
 FACTOR PRO/
 ├── AGENTS.md                  ← este arquivo (memória técnica)
+├── .agents/skills/security-audit/SKILL.md ← auditoria de segurança antes de publicar
 ├── .dockerignore              ← exclui segredos, dados locais e dependências da imagem
 ├── Dockerfile                 ← build do PWA + runtime Flask/Gunicorn
 ├── render.yaml                ← Blueprint do serviço gratuito Render

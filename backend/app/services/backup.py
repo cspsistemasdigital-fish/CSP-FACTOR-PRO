@@ -1,4 +1,4 @@
-"""Daily safety backups of the database and uploaded files.
+﻿"""Daily safety backups of the database and uploaded files.
 
 Backups are stored as ZIP files inside BACKUP_FOLDER (under instance/ by
 default, therefore never versioned). The database snapshot is taken with
@@ -21,7 +21,7 @@ import zipfile
 from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from flask import current_app
 from openpyxl import Workbook, load_workbook
@@ -177,7 +177,7 @@ def build_backup_export(output_format: str) -> tuple[bytes, str, str]:
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             f"factorpro-dados-{stamp}.xlsx",
         )
-    raise ValueError("Formato de exportação inválido.")
+    raise ValueError("Formato de exportaÃ§Ã£o invÃ¡lido.")
 
 
 def _write_database_snapshot(destination: Path) -> str:
@@ -198,7 +198,7 @@ def _write_database_snapshot(destination: Path) -> str:
     if uri.startswith("sqlite:///"):
         source = Path(uri.replace("sqlite:///", "", 1))
         if not source.is_file():
-            raise RuntimeError("Banco de dados SQLite não encontrado para o backup.")
+            raise RuntimeError("Banco de dados SQLite nÃ£o encontrado para o backup.")
         target = sqlite3.connect(destination)
         try:
             origin = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
@@ -221,16 +221,16 @@ def _send_backup_copy(path: Path, config: dict) -> tuple[bool, str]:
     recipient = (config.get("backup_email") or "").strip()
     if not recipient:
         if current_app.config.get("VERCEL_DEPLOYMENT"):
-            return False, "Configure o e-mail de backup: o armazenamento /tmp da Vercel não é persistente."
+            return False, "Configure o e-mail de backup: o armazenamento /tmp da Vercel nÃ£o Ã© persistente."
         return False, ""
     max_mb = max(1, int(current_app.config.get("BACKUP_EMAIL_MAX_MB", 15)))
     if path.stat().st_size > max_mb * 1024 * 1024:
         return False, f"O backup excede o limite de {max_mb} MB para envio por e-mail."
     try:
         if not send_backup_email(recipient, path.name, path.read_bytes()):
-            return False, "E-mail não enviado: configure o SMTP do aplicativo."
+            return False, "E-mail nÃ£o enviado: configure o SMTP do aplicativo."
     except Exception as exc:
-        logger.warning("Falha ao enviar cópia de backup por e-mail: %s", exc)
+        logger.warning("Falha ao enviar cÃ³pia de backup por e-mail: %s", exc)
         return False, f"Backup criado, mas o e-mail falhou: {str(exc)[:180]}"
     return True, ""
 
@@ -324,7 +324,7 @@ def _payload_from_xlsx(raw: bytes) -> dict:
         metadata = workbook["__metadata__"] if "__metadata__" in workbook.sheetnames else None
         marker = dict(metadata.iter_rows(min_row=1, max_col=2, values_only=True)) if metadata else {}
         if marker.get("format") != "factorpro-backup-xlsx":
-            raise ValueError("A planilha não é um backup do FACTOR PRO.")
+            raise ValueError("A planilha nÃ£o Ã© um backup do FACTOR PRO.")
         tables, columns = {}, {}
         for sheet in workbook.worksheets:
             if sheet.title == "__metadata__":
@@ -332,7 +332,7 @@ def _payload_from_xlsx(raw: bytes) -> dict:
             rows = sheet.iter_rows(values_only=True)
             header = next(rows, None)
             if not header or any(not isinstance(name, str) or not name for name in header):
-                raise ValueError(f"A aba {sheet.title} não possui cabeçalhos válidos.")
+                raise ValueError(f"A aba {sheet.title} nÃ£o possui cabeÃ§alhos vÃ¡lidos.")
             columns[sheet.title] = list(header)
             tables[sheet.title] = [
                 {name: _json_value(value) for name, value in zip(header, row)}
@@ -347,7 +347,7 @@ def _payload_from_xlsx(raw: bytes) -> dict:
             "tables": tables,
         }
     except (KeyError, StopIteration) as exc:
-        raise ValueError("O arquivo XLSX não contém as abas do backup.") from exc
+        raise ValueError("O arquivo XLSX nÃ£o contÃ©m as abas do backup.") from exc
 
 
 def _read_backup(raw: bytes, filename: str) -> tuple[dict, list[tuple[str, bytes]]]:
@@ -357,30 +357,30 @@ def _read_backup(raw: bytes, filename: str) -> tuple[dict, list[tuple[str, bytes
         if suffix == ".zip":
             with zipfile.ZipFile(BytesIO(raw)) as archive:
                 if "backup.json" not in archive.namelist():
-                    raise ValueError("O ZIP não contém backup.json; use um backup criado pelo aplicativo.")
+                    raise ValueError("O ZIP nÃ£o contÃ©m backup.json; use um backup criado pelo aplicativo.")
                 expanded_size = sum(item.file_size for item in archive.infolist())
                 max_mb = int(current_app.config.get("BACKUP_IMPORT_MAX_EXPANDED_MB", 200))
                 if expanded_size > max_mb * 1024 * 1024:
-                    raise ValueError(f"O conteúdo descompactado ultrapassa {max_mb} MB.")
+                    raise ValueError(f"O conteÃºdo descompactado ultrapassa {max_mb} MB.")
                 payload = json.loads(archive.read("backup.json").decode("utf-8"))
                 for item in archive.infolist():
                     if not item.filename.startswith("uploads/") or item.is_dir():
                         continue
                     relative = PurePosixPath(item.filename).relative_to("uploads")
                     if relative.is_absolute() or ".." in relative.parts or not relative.parts:
-                        raise ValueError("O ZIP contém um caminho de arquivo inválido.")
+                        raise ValueError("O ZIP contÃ©m um caminho de arquivo invÃ¡lido.")
                     mode = (item.external_attr >> 16) & 0o170000
                     if mode == 0o120000:
-                        raise ValueError("O ZIP contém um link simbólico não permitido.")
+                        raise ValueError("O ZIP contÃ©m um link simbÃ³lico nÃ£o permitido.")
                     upload_files.append((relative.as_posix(), archive.read(item)))
         elif suffix == ".json":
             payload = json.loads(raw.decode("utf-8-sig"))
         elif suffix == ".xlsx":
             payload = _payload_from_xlsx(raw)
         else:
-            raise ValueError("Formato não reconhecido. Selecione um ZIP, JSON ou XLSX do backup.")
+            raise ValueError("Formato nÃ£o reconhecido. Selecione um ZIP, JSON ou XLSX do backup.")
     except (json.JSONDecodeError, UnicodeDecodeError, zipfile.BadZipFile) as exc:
-        raise ValueError("O arquivo de backup está corrompido ou não pode ser lido.") from exc
+        raise ValueError("O arquivo de backup estÃ¡ corrompido ou nÃ£o pode ser lido.") from exc
     return payload, upload_files
 
 
@@ -404,7 +404,7 @@ def _deserialize_column(value, column):
 
 def _validate_import_payload(payload: dict) -> list[tuple[object, list[dict]]]:
     if not isinstance(payload, dict) or payload.get("format") != "factorpro-backup" or payload.get("version") != 1:
-        raise ValueError("A versão deste backup não é compatível com o aplicativo.")
+        raise ValueError("A versÃ£o deste backup nÃ£o Ã© compatÃ­vel com o aplicativo.")
     tables_data = payload.get("tables")
     columns_data = payload.get("columns")
     expected = db.metadata.tables
@@ -413,20 +413,20 @@ def _validate_import_payload(payload: dict) -> list[tuple[object, list[dict]]]:
         or not isinstance(columns_data, dict)
         or set(tables_data) != set(expected)
     ):
-        raise ValueError("O backup não contém todas as tabelas desta versão do aplicativo.")
+        raise ValueError("O backup nÃ£o contÃ©m todas as tabelas desta versÃ£o do aplicativo.")
 
     prepared = []
     for table in db.metadata.sorted_tables:
         names = [column.name for column in table.columns]
         if columns_data.get(table.name) != names:
-            raise ValueError(f"A estrutura da tabela {table.name} não corresponde a esta versão.")
+            raise ValueError(f"A estrutura da tabela {table.name} nÃ£o corresponde a esta versÃ£o.")
         rows = tables_data.get(table.name)
         if not isinstance(rows, list):
-            raise ValueError(f"Os dados da tabela {table.name} estão inválidos.")
+            raise ValueError(f"Os dados da tabela {table.name} estÃ£o invÃ¡lidos.")
         converted = []
         for row in rows:
             if not isinstance(row, dict) or set(row) != set(names):
-                raise ValueError(f"Uma linha da tabela {table.name} está incompleta.")
+                raise ValueError(f"Uma linha da tabela {table.name} estÃ¡ incompleta.")
             converted.append({column.name: _deserialize_column(row[column.name], column) for column in table.columns})
         prepared.append((table, converted))
 
@@ -476,7 +476,7 @@ def restore_backup(raw: bytes, filename: str) -> dict:
         for relative_name, content in upload_files:
             destination = (staged_uploads / relative_name).resolve()
             if staged_uploads.resolve() not in destination.parents:
-                raise ValueError("O backup contém um caminho de anexo inválido.")
+                raise ValueError("O backup contÃ©m um caminho de anexo invÃ¡lido.")
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(content)
         old_uploads = upload_folder.parent / f".{upload_folder.name}.before-restore-{os.getpid()}"
@@ -485,7 +485,7 @@ def restore_backup(raw: bytes, filename: str) -> dict:
     try:
         if upload_files:
             if old_uploads.exists():
-                raise RuntimeError("Já existe uma restauração de anexos em andamento.")
+                raise RuntimeError("JÃ¡ existe uma restauraÃ§Ã£o de anexos em andamento.")
             if upload_folder.exists():
                 upload_folder.replace(old_uploads)
                 swapped_uploads = True
@@ -500,7 +500,7 @@ def restore_backup(raw: bytes, filename: str) -> dict:
                 insert_rows = []
                 primary_keys = list(table.primary_key.columns)
                 if not primary_keys:
-                    raise ValueError(f"A tabela {table.name} não tem chave primária para restauração segura.")
+                    raise ValueError(f"A tabela {table.name} nÃ£o tem chave primÃ¡ria para restauraÃ§Ã£o segura.")
                 for row in rows:
                     insert_row = dict(row)
                     key = {column.name: row[column.name] for column in primary_keys}
@@ -589,7 +589,7 @@ def run_scheduled_backup_if_due() -> dict | None:
         try:
             result = create_backup()
         except Exception as exc:  # keep the app alive; surface the error in Settings
-            logger.exception("Falha no backup diário automático")
+            logger.exception("Falha no backup diÃ¡rio automÃ¡tico")
             _write_setting("backup_last_error", str(exc)[:255])
             return None
 
@@ -599,7 +599,7 @@ def run_scheduled_backup_if_due() -> dict | None:
 
 
 def run_backup_from_vercel_cron() -> dict | None:
-    """Vercel Cron runs once daily at 06:00 UTC (03:00 in São Paulo)."""
+    """Vercel Cron runs once daily at 06:00 UTC (03:00 in SÃ£o Paulo)."""
     with _BACKUP_LOCK:
         config = get_backup_config()
         if config.get("backup_enabled", "true") not in {"1", "true", "yes", "on"}:
@@ -614,7 +614,7 @@ def run_backup_from_vercel_cron() -> dict | None:
         try:
             result = create_backup()
         except Exception as exc:
-            logger.exception("Falha no backup automÃ¡tico da Vercel")
+            logger.exception("Falha no backup automÃƒÂ¡tico da Vercel")
             _write_setting("backup_last_error", str(exc)[:255])
             raise
         _write_setting("backup_last_at", datetime.now().isoformat(timespec="seconds"))

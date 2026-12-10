@@ -10,6 +10,7 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
+    get_jwt,
     get_jwt_identity,
     jwt_required,
     set_refresh_cookies,
@@ -22,10 +23,12 @@ from ..services.audit import log_action
 from ..services.email import mail_is_configured, send_email_verification_email, send_password_reset_email
 from ..utils.responses import error, json_body, validation_error
 from ..utils.security import (
+    action_is_blocked,
     auth_required,
     clear_login_failures,
     current_user,
     login_is_blocked,
+    register_action_failure,
     register_login_failure,
 )
 from ..utils.validators import (
@@ -42,7 +45,11 @@ bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 def _issue_access_token(user: User) -> str:
     return create_access_token(
         identity=str(user.id),
-        additional_claims={"role": user.role, "name": user.name},
+        additional_claims={
+            "role": user.role,
+            "name": user.name,
+            "token_version": user.token_version,
+        },
     )
 
 
@@ -103,7 +110,10 @@ def login():
     db.session.commit()
 
     access_token = _issue_access_token(user)
-    refresh_token = create_refresh_token(identity=str(user.id))
+    refresh_token = create_refresh_token(
+        identity=str(user.id),
+        additional_claims={"token_version": user.token_version},
+    )
     response = jsonify(
         {
             "access_token": access_token,
@@ -117,7 +127,7 @@ def login():
 
 @bp.post("/register")
 def register():
-    """Create a viewer account that stays inactive until its e-mail is confirmed."""
+    """Create an inactive viewer account for e-mail confirmation and admin approval."""
     try:
         payload = json_body()
         name = clean_text(payload.get("name"), 120)
@@ -143,9 +153,9 @@ def register():
     if user and user.role != Role.VIEWER:
         # Never let public registration reactivate an administratively disabled account.
         return jsonify({"message": "Se o cadastro puder ser concluído, enviaremos um link de confirmação. O link é válido por 24 horas."}), 202
-    if login_is_blocked(email):
+    if action_is_blocked("register", email):
         return error("Muitas solicitações. Aguarde alguns minutos e tente novamente.", 429)
-    register_login_failure(email)  # limits repeated confirmation e-mails per e-mail + IP
+    register_action_failure("register", email)  # limits repeated confirmation e-mails per e-mail + IP
 
     now = datetime.now(timezone.utc)
     if not user:
@@ -187,12 +197,19 @@ def verify_email():
     except ValidationError as exc:
         return validation_error(exc)
 
+    requester = request.remote_addr or "unknown"
+    if action_is_blocked("verify-email", requester):
+        return error("Muitas tentativas. Aguarde alguns minutos e tente novamente.", 429)
+    register_action_failure("verify-email", requester)
+
     record = EmailVerificationToken.query.filter_by(token_hash=_token_hash(token)).first()
     if record and record.used_at is not None:
         # Confirmation is idempotent for safe retries (including React StrictMode).
         user = db.session.get(User, record.user_id)
         if user and user.is_active:
             return jsonify({"message": "E-mail confirmado. Sua conta está ativa e você já pode entrar."})
+        if user:
+            return jsonify({"message": "E-mail confirmado. Sua conta aguarda aprovação do administrador."})
     if not record or record.used_at is not None or _is_expired(record.expires_at):
         return error("Link de confirmação inválido ou expirado. Faça o cadastro novamente para receber outro link.", 400)
     user = db.session.get(User, record.user_id)
@@ -201,14 +218,13 @@ def verify_email():
 
     now = datetime.now(timezone.utc)
     record.used_at = now
-    user.is_active = True
     EmailVerificationToken.query.filter(
         EmailVerificationToken.user_id == user.id,
         EmailVerificationToken.id != record.id,
         EmailVerificationToken.used_at.is_(None),
     ).update({"used_at": now})
     db.session.commit()
-    return jsonify({"message": "E-mail confirmado. Sua conta está ativa e você já pode entrar."})
+    return jsonify({"message": "E-mail confirmado. Sua conta aguarda aprovação do administrador."})
 
 
 @bp.post("/refresh")
@@ -216,7 +232,11 @@ def verify_email():
 def refresh():
     identity = get_jwt_identity()
     user = db.session.get(User, int(identity)) if identity else None
-    if not user or not user.is_active:
+    if (
+        not user
+        or not user.is_active
+        or get_jwt().get("token_version") != user.token_version
+    ):
         return error("Sessão inválida. Entre novamente.", 401)
     return jsonify(
         {
@@ -235,6 +255,8 @@ def logout():
     if identity:
         user = db.session.get(User, int(identity))
         if user:
+            if get_jwt().get("token_version") == user.token_version:
+                user.token_version += 1
             log_action(AuditAction.LOGOUT, "auth", user.id, f"Logout de {user.name}", user=user, commit=True)
     response = jsonify({"message": "Sessão encerrada."})
     unset_jwt_cookies(response)
@@ -264,6 +286,7 @@ def change_password():
 
     user.set_password(new_password)
     user.must_change_password = False
+    user.token_version += 1
     log_action(AuditAction.PASSWORD_CHANGE, "user", user.id, "Senha alterada pelo próprio usuário", user=user)
     db.session.commit()
     return jsonify({"message": "Senha alterada com sucesso."})
@@ -283,6 +306,10 @@ def forgot_password():
             "O link é válido por 30 minutos."
         )
     }
+    if action_is_blocked("forgot-password", email):
+        return jsonify(generic)
+    register_action_failure("forgot-password", email)
+
     user = User.query.filter(db.func.lower(User.email) == email).first()
     if not user or not user.is_active:
         return jsonify(generic)
@@ -337,6 +364,11 @@ def reset_password():
     except ValidationError as exc:
         return validation_error(exc)
 
+    requester = request.remote_addr or "unknown"
+    if action_is_blocked("reset-password", requester):
+        return error("Muitas tentativas. Aguarde alguns minutos e tente novamente.", 429)
+    register_action_failure("reset-password", requester)
+
     record = PasswordResetToken.query.filter_by(token_hash=_token_hash(token)).first()
     if not record or record.used_at is not None or _is_expired(record.expires_at):
         return error("Token inválido ou expirado. Solicite uma nova recuperação.", 400)
@@ -347,6 +379,7 @@ def reset_password():
 
     user.set_password(new_password)
     user.must_change_password = False
+    user.token_version += 1
     record.used_at = datetime.now(timezone.utc)
     log_action(AuditAction.PASSWORD_RESET, "user", user.id, "Senha redefinida via token", user=user)
     db.session.commit()

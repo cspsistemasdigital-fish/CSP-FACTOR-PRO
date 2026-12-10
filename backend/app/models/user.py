@@ -33,6 +33,7 @@ class User(TimestampMixin, db.Model):
     role = db.Column(db.String(20), nullable=False, default=Role.OPERATOR)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     must_change_password = db.Column(db.Boolean, nullable=False, default=False)
+    token_version = db.Column(db.Integer, nullable=False, default=0)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     # --- Password helpers -------------------------------------------------

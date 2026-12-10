@@ -7,13 +7,13 @@ from collections import defaultdict, deque
 from functools import wraps
 
 from flask import current_app, g, jsonify, request
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
 
 from ..extensions import db
 from ..models import Role, User
 
 # --------------------------------------------------------------------------
-# Login throttling.
+# Login / sensitive-action throttling.
 #
 # The default store is in-memory (single process). When RATE_LIMIT_STORAGE_URL
 # points to Redis, attempts are shared between instances using a sliding-window
@@ -24,15 +24,17 @@ _attempts: dict[str, deque] = defaultdict(deque)
 _clients: dict[str, object | None] = {}
 
 
-def _throttle_key(email: str) -> str:
+def _throttle_key(scope: str, identity: str) -> str:
     # Use the address resolved by the WSGI server/proxy configuration. Never
     # consume a client-supplied forwarding header directly for security limits.
     ip = request.remote_addr or "unknown"
-    return f"{email.lower()}|{ip}"
+    safe_scope = (scope or "login").strip().lower()
+    safe_identity = (identity or "").strip().lower() or "-"
+    return f"{safe_scope}:{safe_identity}|{ip}"
 
 
-def _redis_key(email: str) -> str:
-    return f"fp:login:{_throttle_key(email)}"
+def _redis_key(scope: str, identity: str) -> str:
+    return f"fp:throttle:{_throttle_key(scope, identity)}"
 
 
 def _client_for(url: str):
@@ -61,63 +63,85 @@ def _store():
     return _client_for(url)
 
 
-def _max_attempts() -> int:
+def _max_attempts(scope: str = "login") -> int:
+    if scope == "login":
+        return int(current_app.config.get("LOGIN_MAX_ATTEMPTS") or 0)
+    if scope in {"forgot-password", "register", "verify-email"}:
+        return int(current_app.config.get("AUTH_ACTION_MAX_ATTEMPTS") or 8)
+    if scope == "reset-password":
+        return int(current_app.config.get("RESET_PASSWORD_MAX_ATTEMPTS") or 10)
     return int(current_app.config.get("LOGIN_MAX_ATTEMPTS") or 0)
 
 
-def _window_seconds() -> int:
-    return int(current_app.config.get("LOGIN_WINDOW_SECONDS") or 300)
+def _window_seconds(scope: str = "login") -> int:
+    if scope == "login":
+        return int(current_app.config.get("LOGIN_WINDOW_SECONDS") or 300)
+    return int(current_app.config.get("AUTH_ACTION_WINDOW_SECONDS") or 300)
 
 
-def _memory_bucket(email: str) -> deque:
-    window = _window_seconds()
+def _memory_bucket(scope: str, identity: str) -> deque:
+    window = _window_seconds(scope)
     now = time.time()
-    bucket = _attempts[_throttle_key(email)]
+    bucket = _attempts[_throttle_key(scope, identity)]
     while bucket and now - bucket[0] > window:
         bucket.popleft()
     return bucket
 
 
-def login_is_blocked(email: str) -> bool:
-    limit = _max_attempts()
+def action_is_blocked(scope: str, identity: str) -> bool:
+    limit = _max_attempts(scope)
     if not limit:
         return False
     store = _store()
+    window = _window_seconds(scope)
     if store is not None:
         try:
-            key = _redis_key(email)
+            key = _redis_key(scope, identity)
             now = time.time()
-            store.zremrangebyscore(key, 0, now - _window_seconds())
+            store.zremrangebyscore(key, 0, now - window)
             return int(store.zcard(key)) >= limit
         except Exception:  # noqa: BLE001 - fall back to memory
             current_app.logger.warning("Falha ao consultar o Redis; usando memória.")
-    return len(_memory_bucket(email)) >= limit
+    return len(_memory_bucket(scope, identity)) >= limit
 
 
-def register_login_failure(email: str) -> None:
+def register_action_failure(scope: str, identity: str) -> None:
     store = _store()
+    window = _window_seconds(scope)
     if store is not None:
         try:
             now = time.time()
-            key = _redis_key(email)
+            key = _redis_key(scope, identity)
             member = f"{now}:{secrets.token_hex(4)}"
             store.zadd(key, {member: now})
-            store.zremrangebyscore(key, 0, now - _window_seconds())
-            store.expire(key, _window_seconds() + 1)
+            store.zremrangebyscore(key, 0, now - window)
+            store.expire(key, window + 1)
             return
         except Exception:  # noqa: BLE001 - fall back to memory
             current_app.logger.warning("Falha ao gravar no Redis; usando memória.")
-    _attempts[_throttle_key(email)].append(time.time())
+    _attempts[_throttle_key(scope, identity)].append(time.time())
 
 
-def clear_login_failures(email: str) -> None:
+def clear_action_failures(scope: str, identity: str) -> None:
     store = _store()
     if store is not None:
         try:
-            store.delete(_redis_key(email))
+            store.delete(_redis_key(scope, identity))
         except Exception:  # noqa: BLE001 - memory cleanup still happens below
             current_app.logger.warning("Falha ao limpar o Redis; usando memória.")
-    _attempts.pop(_throttle_key(email), None)
+    _attempts.pop(_throttle_key(scope, identity), None)
+
+
+def login_is_blocked(email: str) -> bool:
+    return action_is_blocked("login", email)
+
+
+def register_login_failure(email: str) -> None:
+    register_action_failure("login", email)
+
+
+def clear_login_failures(email: str) -> None:
+    clear_action_failures("login", email)
 
 
 def reset_throttle() -> None:  # used by tests
@@ -145,6 +169,8 @@ def auth_required(*roles: str):
             user = db.session.get(User, user_id)
             if not user:
                 return jsonify({"message": "Usuário não encontrado."}), 401
+            if get_jwt().get("token_version") != user.token_version:
+                return jsonify({"message": "Sessão encerrada. Entre novamente."}), 401
             if not user.is_active:
                 return jsonify({"message": "Usuário inativo. Procure o administrador."}), 403
             if roles and user.role not in roles:
