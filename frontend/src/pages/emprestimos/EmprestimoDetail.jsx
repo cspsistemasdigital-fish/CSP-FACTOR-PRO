@@ -47,10 +47,63 @@ function actionMeta(action) {
   }
 }
 
-function formatChangeValue(value) {
-  if (Array.isArray(value) && value.length === 2) return `${value[0] ?? '—'} → ${value[1] ?? '—'}`
+const LOAN_FIELD_LABELS = {
+  client_id: 'Cliente',
+  loan_date: 'Data do empréstimo',
+  loan_amount: 'Valor emprestado',
+  received_amount: 'Valor recebido pelo cliente',
+  profit_amount: 'Lucro',
+  status: 'Situação',
+  notes: 'Observações',
+  installments: 'Parcelas',
+  totals: 'Totais',
+  warnings: 'Avisos',
+  code: 'Código',
+}
+
+const LOAN_STATUS_LABELS = { ABERTA: 'Aberta', QUITADA: 'Quitada', CANCELADA: 'Cancelada' }
+const LOAN_INSTALLMENT_STATUS_LABELS = {
+  EM_ABERTO: 'Em aberto',
+  LIQUIDADO: 'Liquidado',
+  DEVOLVIDO: 'Devolvido',
+  CANCELADO: 'Cancelado',
+}
+
+function formatAuditScalar(value, key) {
+  if (value === null || value === undefined || value === '') return '—'
+  if (key === 'status') return LOAN_STATUS_LABELS[value] || LOAN_INSTALLMENT_STATUS_LABELS[value] || String(value)
+  if (['loan_amount', 'received_amount', 'profit_amount', 'amount', 'net_amount', 'open_amount', 'scheduled'].includes(key)) {
+    const number = Number(value)
+    return Number.isFinite(number) ? formatBRL(number) : String(value)
+  }
+  if (key === 'client_id') return `Cliente #${value}`
+  if (key === 'loan_date' || key === 'due_date') return formatDate(value) || String(value)
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
+  return String(value)
+}
+
+function formatChangeValue(value, key) {
+  if (key === 'totals' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const installments = Number(value.installments ?? 0)
+    const scheduled = formatBRL(value.scheduled ?? 0)
+    const openAmount = formatBRL(value.open_amount ?? 0)
+    const overdue = Number(value.overdue_installments ?? 0)
+    return `${formatNumber(installments)} parcela(s) · programado ${scheduled} · em aberto ${openAmount} · vencidas ${formatNumber(overdue)}`
+  }
+  if (key === 'warnings') {
+    const list = Array.isArray(value) ? value : [value]
+    const clean = list.filter(Boolean).map((item) => String(item))
+    return clean.length ? clean.join(' | ') : '—'
+  }
+  if (Array.isArray(value) && value.length === 2) {
+    return `${formatAuditScalar(value[0], key)} → ${formatAuditScalar(value[1], key)}`
+  }
+  if (Array.isArray(value)) {
+    const items = value.filter((item) => item !== null && item !== undefined && item !== '')
+    return items.length ? items.map((item) => formatAuditScalar(item, key)).join(', ') : '—'
+  }
   if (value && typeof value === 'object') return JSON.stringify(value)
-  return String(value ?? '—')
+  return formatAuditScalar(value, key)
 }
 
 export default function EmprestimoDetail() {
@@ -373,8 +426,8 @@ export default function EmprestimoDetail() {
                           <ul className="audit-changes">
                             {Object.entries(entry.changes).slice(0, 8).map(([key, value]) => (
                               <li key={key}>
-                                <span>{key}</span>
-                                <strong>{formatChangeValue(value)}</strong>
+                                <span>{LOAN_FIELD_LABELS[key] || key}</span>
+                                <strong>{formatChangeValue(value, key)}</strong>
                               </li>
                             ))}
                           </ul>
