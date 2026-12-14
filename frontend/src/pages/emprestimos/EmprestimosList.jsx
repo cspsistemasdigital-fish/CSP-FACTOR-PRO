@@ -176,6 +176,14 @@ export default function EmprestimosList() {
         />
       </div>
 
+      {loading && (
+        <div className="processing-message" role="status" aria-live="polite">
+          <i className="bi bi-arrow-repeat spin" /> Processando os dados, aguarde…
+        </div>
+      )}
+
+      <div className="filters-spacer" />
+
       <MobileFilterDisclosure>
       <div className="filter-bar">
         <div className="filter-fields">
