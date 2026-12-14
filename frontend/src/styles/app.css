@@ -2056,15 +2056,15 @@ small {
 
 .mobile-filter-disclosure[open] > .mobile-filter-content {
   display: block;
-  margin-bottom: 1.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .mobile-filter-disclosure[open] {
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .filters-spacer {
-  margin-top: 1.25rem;
+  margin-top: 0.5rem;
 }
 
 .processing-message {
@@ -2072,7 +2072,7 @@ small {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  margin: 1rem 0;
+  margin: 0.5rem 0;
   background: var(--fp-surface-2);
   border: 1px solid var(--fp-border);
   border-radius: var(--fp-radius);
@@ -2083,11 +2083,11 @@ small {
 }
 
 .stat-grid {
-  margin-top: 1rem;
+  margin-top: 0.5rem;
 }
 
 .fp-panel {
-  margin-top: 1rem;
+  margin-top: 0.5rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -6050,11 +6050,11 @@ select.fp-input,
 
   .mobile-filter-disclosure[open] > .mobile-filter-content {
     display: block;
-    margin-bottom: 1rem;
+    margin-bottom: 0.5rem;
   }
 
   .mobile-filter-disclosure[open] {
-    margin-bottom: 0.85rem;
+    margin-bottom: 0.5rem;
   }
 
   .content {
