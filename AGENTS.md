@@ -399,11 +399,15 @@ company, generated_at` **sem gravar nada**.
   due_date, payment_method, status, notes, client_id` (opcional). O valor é gravado
   exatamente como informado; `kind=RECEITA|DESPESA` e
   `status=PENDENTE|PAGO|CANCELADO`. `GET /<id>` inclui `history` (auditoria).
-  O relatório usa `date_from, date_to, client_id, kind, status, category, search`;
-  `/report/summary` devolve `cards, by_kind, by_status, by_month, by_category,
-  entries, counts, filters, period_label, generated_at`. `/report/whatsapp` devolve
-  resumo editável; `/report/email` recebe `{to, message}` com filtros na query string
-  e responde `email_sent, subject, preview`.
+  O relatório usa `date_from, date_to, client_id, kind, status, payment_method,
+  category, search`; `/report/summary` devolve `cards, by_kind, by_status,
+  by_month, by_category, entries, counts, filters, period_label, generated_at`.
+  `/report/whatsapp` devolve resumo editável; `/report/email` recebe `{to, message}`
+  com filtros na query string e responde `email_sent, subject, preview`.
+  No formulário, quando `kind=RECEITA` os campos "Forma de pagamento" e "Situação"
+  são ocultados (não se aplicam a receitas); quando `kind=DESPESA` ambos são exibidos.
+  No relatório, o card "Pago" foi removido e os filtros incluem Data, Nomes/Descrição,
+  Forma de pagamento, Situação e Cliente, ficando recolhidos em "Filtros" em celulares.
 - **Relatório Geral unificado**: filtros `date_from, date_to, client_id,
 kind=CHEQUE|BOLETO|EMPRESTIMO, status (do título), loan_status (do empréstimo),
 overdue, search`. Títulos são filtrados por `operation_date`/`loan_date`;

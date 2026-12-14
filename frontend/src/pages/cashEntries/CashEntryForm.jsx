@@ -30,8 +30,8 @@ function emptyForm(kind = 'RECEITA') {
     amount: '',
     entry_date: todayISO(),
     due_date: '',
-    payment_method: '',
-    status: 'PAGO',
+    payment_method: kind === 'DESPESA' ? '' : '',
+    status: kind === 'DESPESA' ? 'PAGO' : 'PAGO',
     notes: '',
     client_id: null,
   }
@@ -68,6 +68,9 @@ export default function CashEntryForm() {
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
 
+  // Para Receita, os campos Forma de pagamento e Situação não se aplicam.
+  const showPaymentAndStatus = form.kind !== 'RECEITA'
+
   useEffect(() => {
     if (!editing) return undefined
     let active = true
@@ -86,6 +89,13 @@ export default function CashEntryForm() {
     })()
     return () => { active = false }
   }, [editing, id])
+
+  useEffect(() => {
+    // Quando o tipo muda para Receita, remove os campos que não se aplicam.
+    if (form.kind === 'RECEITA') {
+      setForm((current) => ({ ...current, payment_method: '', status: 'PAGO' }))
+    }
+  }, [form.kind])
 
   const setField = (field) => (value) => {
     setForm((current) => ({ ...current, [field]: value }))
@@ -254,28 +264,32 @@ export default function CashEntryForm() {
                 error={errors.due_date}
                 hint="Opcional — apenas conferência, sem cálculo automático."
               />
-              <Field
-                label="Forma de pagamento"
-                name="payment_method"
-                icon="bi-credit-card"
-                placeholder="Ex.: Pix, TED, dinheiro, boleto…"
-                value={form.payment_method}
-                onChange={handleChange('payment_method')}
-                error={errors.payment_method}
-                maxLength={40}
-              />
-              <Field label="Situação" error={errors.status} required>
-                <select
-                  id="field-status"
-                  className="form-select fp-input"
-                  value={form.status}
-                  onChange={handleChange('status')}
-                >
-                  {STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </Field>
+              {showPaymentAndStatus && (
+                <>
+                  <Field
+                    label="Forma de pagamento"
+                    name="payment_method"
+                    icon="bi-credit-card"
+                    placeholder="Ex.: Pix, TED, dinheiro, boleto…"
+                    value={form.payment_method}
+                    onChange={handleChange('payment_method')}
+                    error={errors.payment_method}
+                    maxLength={40}
+                  />
+                  <Field label="Situação" error={errors.status} required>
+                    <select
+                      id="field-status"
+                      className="form-select fp-input"
+                      value={form.status}
+                      onChange={handleChange('status')}
+                    >
+                      {STATUS_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </>
+              )}
               <ClientSelect
                 label="Cliente (opcional)"
                 value={form.client_id}

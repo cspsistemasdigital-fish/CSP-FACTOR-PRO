@@ -208,6 +208,10 @@ def _apply_filters(query, args):
     if category:
         query = query.filter(CashEntry.category.ilike(f"%{category}%"))
 
+    payment_method = (args.get("payment_method") or "").strip()
+    if payment_method:
+        query = query.filter(CashEntry.payment_method.ilike(f"%{payment_method}%"))
+
     sorts = {
         "entry_date": CashEntry.entry_date,
         "created_at": CashEntry.created_at,

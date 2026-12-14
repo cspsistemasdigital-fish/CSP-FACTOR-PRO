@@ -39,7 +39,7 @@ const STATUS_OPTIONS = [
   { value: 'CANCELADO', label: 'Cancelado' },
 ]
 
-const LIST_KEYS = ['search', 'kind', 'status', 'client_id', 'category', 'date_from', 'date_to']
+const LIST_KEYS = ['search', 'kind', 'status', 'client_id', 'category', 'payment_method', 'date_from', 'date_to']
 
 export default function CashEntriesList() {
   const { canWrite } = useAuth()

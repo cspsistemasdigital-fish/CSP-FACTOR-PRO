@@ -55,6 +55,7 @@ def parse_filters(args) -> dict:
         "client_id": client_id,
         "kind": kind,
         "status": status,
+        "payment_method": clean_text(args.get("payment_method"), 40),
         "category": clean_text(args.get("category"), 80),
         "search": clean_text(args.get("search"), 120),
     }
@@ -67,6 +68,7 @@ def filters_as_dict(filters: dict) -> dict:
         "client_id": filters["client_id"],
         "kind": filters["kind"],
         "status": filters["status"],
+        "payment_method": filters["payment_method"],
         "category": filters["category"],
         "search": filters["search"],
     }
@@ -92,6 +94,8 @@ def collect(filters: dict) -> list[CashEntry]:
         query = query.filter(CashEntry.entry_date <= filters["date_to"])
     if filters["category"]:
         query = query.filter(CashEntry.category.ilike(f"%{filters['category']}%"))
+    if filters["payment_method"]:
+        query = query.filter(CashEntry.payment_method.ilike(f"%{filters['payment_method']}%"))
     if filters["search"]:
         like = f"%{filters['search']}%"
         query = query.outerjoin(Client, CashEntry.client_id == Client.id).filter(

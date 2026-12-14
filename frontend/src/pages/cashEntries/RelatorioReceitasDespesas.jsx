@@ -71,6 +71,7 @@ function initialFilters() {
     client: null,
     kind: '',
     status: '',
+    payment_method: '',
     category: '',
     search: '',
   }
@@ -98,6 +99,7 @@ function buildQuery(filters) {
   if (filters.client?.id) params.client_id = filters.client.id
   if (filters.kind) params.kind = filters.kind
   if (filters.status) params.status = filters.status
+  if (filters.payment_method?.trim()) params.payment_method = filters.payment_method.trim()
   if (filters.category?.trim()) params.category = filters.category.trim()
   if (filters.search?.trim()) params.search = filters.search.trim()
   return params
@@ -346,6 +348,7 @@ export default function RelatorioReceitasDespesas() {
       client: null,
       kind: '',
       status: '',
+      payment_method: '',
       category: '',
       search: '',
     }
@@ -447,6 +450,7 @@ export default function RelatorioReceitasDespesas() {
     applied.client?.id,
     applied.kind,
     applied.status,
+    applied.payment_method?.trim(),
     applied.category?.trim(),
     applied.search?.trim(),
     applied.date_from || applied.date_to,
@@ -561,6 +565,16 @@ export default function RelatorioReceitasDespesas() {
                 </select>
               </label>
               <label className="filter-field">
+                <span>Forma de pagamento</span>
+                <input
+                  type="search"
+                  className="form-control fp-input"
+                  placeholder="Ex.: Pix, TED, dinheiro, boleto…"
+                  value={draft.payment_method}
+                  onChange={(event) => setDraft({ ...draft, payment_method: event.target.value })}
+                />
+              </label>
+              <label className="filter-field">
                 <span>Categoria</span>
                 <input
                   type="search"
@@ -642,14 +656,6 @@ export default function RelatorioReceitasDespesas() {
                 hint="Receitas menos despesas informadas."
                 icon="bi-cash-coin"
                 tone="petroleum"
-                loading={loading}
-              />
-              <StatCard
-                label="Pago"
-                value={formatBRL(cards.paid_total || 0)}
-                hint="Lançamentos com situação pago."
-                icon="bi-check2-circle"
-                tone="green"
                 loading={loading}
               />
               <StatCard
