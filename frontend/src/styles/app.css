@@ -2020,7 +2020,20 @@ small {
 }
 
 .mobile-filter-disclosure > summary {
-  display: none;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.65rem 0.85rem;
+  color: var(--fp-text);
+  background: var(--fp-surface);
+  border: 1px solid var(--fp-border);
+  border-radius: 10px;
+  box-shadow: var(--fp-shadow-xs);
+  font-size: 0.86rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
 }
 
 .mobile-filter-chevron {
@@ -2033,12 +2046,16 @@ small {
 }
 
 .mobile-filter-content {
-  display: contents;
-  min-width: 0;
+  display: none;
+  padding-top: 0.55rem;
 }
 
 .mobile-filter-disclosure:not([open]) > .mobile-filter-content {
-  display: contents;
+  display: none;
+}
+
+.mobile-filter-disclosure[open] > .mobile-filter-content {
+  display: block;
 }
 
 /* --------------------------------------------------------------------------
