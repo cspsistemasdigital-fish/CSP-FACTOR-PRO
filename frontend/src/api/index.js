@@ -80,6 +80,23 @@ function documentApi(base) {
 export const chequesApi = documentApi('/cheques')
 export const boletosApi = documentApi('/boletos')
 
+export const cashEntriesApi = {
+  list: (params) => api.get('/cash-entries', { params }),
+  options: () => api.get('/cash-entries/options'),
+  get: (id) => api.get(`/cash-entries/${id}`),
+  create: (payload) => api.post('/cash-entries', payload),
+  update: (id, payload) => api.put(`/cash-entries/${id}`, payload),
+  changeStatus: (id, status) => api.patch(`/cash-entries/${id}/status`, { status }),
+  remove: (id) => api.delete(`/cash-entries/${id}`),
+  report: (params) => api.get('/cash-entries/report/summary', { params }),
+  whatsapp: (params) => api.get('/cash-entries/report/whatsapp', { params }),
+  sendEmail: (payload, params) => api.post('/cash-entries/report/email', payload, { params }),
+  exportPdf: (params) =>
+    downloadProtectedFile('/cash-entries/report/export/pdf', 'receitas-despesas.pdf', params),
+  exportXlsx: (params) =>
+    downloadProtectedFile('/cash-entries/report/export/xlsx', 'receitas-despesas.xlsx', params),
+}
+
 export const operationsApi = {
   list: (params) => api.get('/operations', { params }),
   availableDocuments: (params) => api.get('/operations/available-documents', { params }),

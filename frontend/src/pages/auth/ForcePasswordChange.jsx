@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authApi } from '../../api'
-import { apiError } from '../../api/client'
+import { apiError, setAccessToken } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import Field from '../../components/form/Field'
@@ -37,7 +37,11 @@ export default function ForcePasswordChange() {
     setLoading(true)
     try {
       const { data } = await authApi.changePassword(form.current, form.password)
-      setUser((current) => ({ ...current, must_change_password: false }))
+      // A troca de senha invalida o token atual (token_version). Renova a sessão
+      // imediatamente para não exigir um novo login logo após o primeiro acesso.
+      const relogin = await authApi.login(user.email, form.password)
+      setAccessToken(relogin.data.access_token)
+      setUser(relogin.data.user)
       toast.success('Senha atualizada', data.message)
       navigate('/dashboard', { replace: true })
     } catch (error) {

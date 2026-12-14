@@ -205,6 +205,10 @@ export function statusMeta(status, overdue = false) {  if (status === 'EM_ABERTO
       return { label: 'Quitada', variant: 'success', icon: 'bi-check-circle-fill' }
     case 'CANCELADA':
       return { label: 'Cancelada', variant: 'neutral', icon: 'bi-slash-circle' }
+    case 'PENDENTE':
+      return { label: 'Pendente', variant: 'warning', icon: 'bi-hourglass-split' }
+    case 'PAGO':
+      return { label: 'Pago', variant: 'success', icon: 'bi-check-circle-fill' }
     default:
       return { label: status || '—', variant: 'neutral', icon: 'bi-circle' }
   }

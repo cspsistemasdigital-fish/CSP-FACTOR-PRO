@@ -72,11 +72,11 @@ async function api(token, method, route, body) {
   return { status: response.status, data }
 }
 
-async function apiLogin() {
+async function apiLogin(password = ADMIN_PASSWORD) {
   const response = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+    body: JSON.stringify({ email: ADMIN_EMAIL, password }),
   })
   if (!response.ok) throw new Error(`Login de API falhou (${response.status}).`)
   return response.json()
@@ -140,7 +140,7 @@ async function main() {
 
   console.log(`Base: ${BASE}`)
   const apiSession = await ensureAdmin()
-  const token = apiSession.access_token
+  let token = apiSession.access_token
   await cleanup(token)
 
   let session
@@ -200,6 +200,9 @@ async function main() {
     await evaluate(cdp, '__click(\'button[type="submit"]\')')
     await waitFor(cdp, "location.pathname === '/dashboard'", 'entrada no dashboard', 20000)
     check('login e troca de senha concluidos', true)
+    // A troca de senha incrementa token_version; o token das chamadas de API
+    // precisa ser emitido com a senha nova.
+    token = (await apiLogin(NEW_PASSWORD)).access_token
 
     /* ------------------------------------------------ 1. lista e formulario */
     await goto(cdp, '/emprestimos', { ready: '!!document.querySelector(".stats-strip")' })

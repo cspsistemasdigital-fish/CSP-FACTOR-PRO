@@ -28,6 +28,10 @@ const ChequeDetail = lazy(() => import('./pages/cheques/ChequeDetail'))
 const BoletosList = lazy(() => import('./pages/boletos/BoletosList'))
 const BoletoForm = lazy(() => import('./pages/boletos/BoletoForm'))
 const BoletoDetail = lazy(() => import('./pages/boletos/BoletoDetail'))
+const CashEntriesList = lazy(() => import('./pages/cashEntries/CashEntriesList'))
+const CashEntryForm = lazy(() => import('./pages/cashEntries/CashEntryForm'))
+const CashEntryDetail = lazy(() => import('./pages/cashEntries/CashEntryDetail'))
+const RelatorioReceitasDespesas = lazy(() => import('./pages/cashEntries/RelatorioReceitasDespesas'))
 const OperacoesList = lazy(() => import('./pages/operacoes/OperacoesList'))
 const OperacaoForm = lazy(() => import('./pages/operacoes/OperacaoForm'))
 const OperacaoDetail = lazy(() => import('./pages/operacoes/OperacaoDetail'))
@@ -128,6 +132,10 @@ export default function App() {
             <Route path="boletos" element={<BoletosList />} />
             <Route path="boletos/:id" element={<BoletoDetail />} />
 
+            <Route path="receitas-despesas" element={<CashEntriesList />} />
+            <Route path="receitas-despesas/relatorio" element={<RelatorioReceitasDespesas />} />
+            <Route path="receitas-despesas/:id" element={<CashEntryDetail />} />
+
             <Route path="operacoes" element={<OperacoesList />} />
             <Route path="operacoes/:id" element={<OperacaoDetail />} />
 
@@ -145,6 +153,8 @@ export default function App() {
               <Route path="cheques/:id/editar" element={<ChequeForm />} />
               <Route path="boletos/novo" element={<BoletoForm />} />
               <Route path="boletos/:id/editar" element={<BoletoForm />} />
+              <Route path="receitas-despesas/novo" element={<CashEntryForm />} />
+              <Route path="receitas-despesas/:id/editar" element={<CashEntryForm />} />
               <Route path="operacoes/novo" element={<OperacaoForm />} />
               <Route path="operacoes/:id/editar" element={<OperacaoForm />} />
               <Route path="recebimentos/novo" element={<RecebimentoForm />} />

@@ -3,6 +3,7 @@ from .audit import AuditAction, AuditLog  # noqa: F401
 from .agenda_event import AgendaEvent  # noqa: F401
 from .base import TimestampMixin, money, utcnow  # noqa: F401
 from .boleto import Boleto  # noqa: F401
+from .cash_entry import CashEntry, CashEntryKind, CashEntryStatus  # noqa: F401
 from .cheque import Cheque  # noqa: F401
 from .client import Client, ClientStatus  # noqa: F401
 from .document import (  # noqa: F401
@@ -29,6 +30,9 @@ __all__ = [
     "AuditLog",
     "AgendaEvent",
     "Boleto",
+    "CashEntry",
+    "CashEntryKind",
+    "CashEntryStatus",
     "Cheque",
     "Client",
     "ClientStatus",

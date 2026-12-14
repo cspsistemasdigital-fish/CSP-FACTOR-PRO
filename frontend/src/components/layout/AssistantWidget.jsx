@@ -21,12 +21,29 @@ const COMMANDS = [
     to: '/emprestimos/relatorio',
     label: 'Relatório de Empréstimos',
   },
+  {
+    keys: [
+      'relatorio de receitas e despesas',
+      'relatorio de receitas despesas',
+      'relatorio receitas e despesas',
+      'relatorio de receitas',
+      'relatorio de despesas',
+      'rel receitas despesas',
+    ],
+    to: '/receitas-despesas/relatorio',
+    label: 'Relatório de Receitas/Despesas',
+  },
   { keys: ['relatorio geral', 'relatorios', 'relatorio', 'rel'], to: '/relatorios', label: 'Relatório Geral' },
   { keys: ['dashboard', 'painel', 'visao geral', 'inicio', 'principal'], to: '/dashboard', label: 'Dashboard' },
   { keys: ['agenda', 'compromissos', 'calendario', 'calendar'], to: '/agenda', label: 'Agenda' },
   { keys: ['clientes', 'cliente', 'sacado', 'emitente'], to: '/clientes', label: 'Clientes' },
   { keys: ['cheques', 'cheque'], to: '/cheques', label: 'Cheques' },
   { keys: ['boletos', 'boleto'], to: '/boletos', label: 'Boletos' },
+  {
+    keys: ['receitas e despesas', 'receitas despesas', 'receitas', 'receita', 'despesas', 'despesa'],
+    to: '/receitas-despesas',
+    label: 'Receitas/Despesas',
+  },
   { keys: ['operacoes', 'operacao', 'bordero'], to: '/operacoes', label: 'Operações' },
   { keys: ['recebimentos', 'recebimento', 'receber', 'baixa'], to: '/recebimentos', label: 'Recebimentos' },
   { keys: ['emprestimos', 'emprestimo', 'emprestimo'], to: '/emprestimos', label: 'Empréstimos' },
@@ -34,7 +51,7 @@ const COMMANDS = [
   { keys: ['administracao', 'administracao', 'admin', 'usuarios', 'auditoria'], to: '/administracao', label: 'Administração', adminOnly: true },
 ]
 
-const SUGGESTIONS = ['Cheques', 'Boletos', 'Clientes', 'Relatórios']
+const SUGGESTIONS = ['Cheques', 'Boletos', 'Receitas/Despesas', 'Clientes', 'Relatórios']
 
 let messageId = 0
 function makeMessage(role, text, extra = {}) {
@@ -92,7 +109,7 @@ export default function AssistantWidget() {
           ...current,
           makeMessage(
             'assistant',
-            'Posso abrir: Dashboard, Agenda, Clientes, Empréstimos, Cheques, Boletos, Operações, Recebimentos, Relatório de Empréstimos, Relatório Geral, Configurações e Administração. É só falar ou digitar o nome.',
+            'Posso abrir: Dashboard, Agenda, Clientes, Empréstimos, Cheques, Boletos, Receitas/Despesas, Operações, Recebimentos, Relatório de Empréstimos, Relatório de Receitas/Despesas, Relatório Geral, Configurações e Administração. É só falar ou digitar o nome.',
           ),
         ])
         return

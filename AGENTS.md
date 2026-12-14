@@ -4,9 +4,16 @@
 > Ele é a fonte de verdade sobre arquitetura, regras de negócio, convenções, comandos
 > e pendências do FACTOR PRO — Gestão Financeira Inteligente.
 
-Última atualização: **Supabase com Vercel e backups JSON/XLSX**. Projeto Supabase confirmado pelo usuário: `mhcwqeymizxkcbrwslyx`. Session Pooler confirmado: `aws-0-sa-east-1.pooler.supabase.com:5432`, usuário `postgres.mhcwqeymizxkcbrwslyx`. A conexão Vercel está prefixada: o usuário confirmou `SUPABASE_POSTGRES_PRISMA_URL` (e `SUPABASE_POSTGRES_HOST`/`DATABASE`); `backend/app/config.py` agora aceita URLs PostgreSQL com e sem prefixo `SUPABASE_` e remove `pgbouncer=true` da URI Prisma antes de usar psycopg2. Na Vercel também falha explicitamente se faltar uma URL PostgreSQL, em vez de cair em SQLite; `wsgi.py` assume `FLASK_ENV=production` quando ausente. Publicar/redeployar essas alterações antes de retestar. Log anterior de produção mostrou SQLite (`unable to open database file`), explicável pela variável prefixada não reconhecida no deploy ativo. O schema alternativo Supabase Auth/RLS foi removido; usuário confirmou que `profiles`, `audit_logs`, `users` e `alembic_version` estavam ausentes após a limpeza. O script `deploy/reset-supabase-flask-schema.sql` aborta se detectar dados, `public.users` ou `alembic_version`; também remove as políticas `factorpro_storage_*` dependentes das funções antigas, preservando bucket e arquivos. `/cadastre-se` cria conta como VIEWER inativa; link de confirmação de uso único, válido 24h, ativa o usuário. Configurar SMTP com `MAIL_USE_TLS` (não `MAI_USER_TLS`), `MAIL_PASSWORD` de senha de app Gmail e `FRONTEND_BASE_URL`. O script de migração usa o host informado, valida o project ref e solicita a senha do banco em entrada oculta. `deploy/supabase-admin.sql` cria ou redefine `claudionorpeixinhoweb@gmail.com` como ADMIN com senha inicial `@csp1974` (troca obrigatória); `flask seed` local usa `MASTER_ADMIN_PASSWORD`, padrão dev `@Pitico`. Em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed.
+Última atualização: **Módulo Receitas/Despesas (cadastro e relatório) + Supabase/Vercel e backups JSON/XLSX**. Projeto Supabase confirmado pelo usuário: `mhcwqeymizxkcbrwslyx`. Session Pooler confirmado: `aws-0-sa-east-1.pooler.supabase.com:5432`, usuário `postgres.mhcwqeymizxkcbrwslyx`. A conexão Vercel está prefixada: o usuário confirmou `SUPABASE_POSTGRES_PRISMA_URL` (e `SUPABASE_POSTGRES_HOST`/`DATABASE`); `backend/app/config.py` agora aceita URLs PostgreSQL com e sem prefixo `SUPABASE_` e remove `pgbouncer=true` da URI Prisma antes de usar psycopg2. Na Vercel também falha explicitamente se faltar uma URL PostgreSQL, em vez de cair em SQLite; `wsgi.py` assume `FLASK_ENV=production` quando ausente. Publicar/redeployar essas alterações antes de retestar. Log anterior de produção mostrou SQLite (`unable to open database file`), explicável pela variável prefixada não reconhecida no deploy ativo. O schema alternativo Supabase Auth/RLS foi removido; usuário confirmou que `profiles`, `audit_logs`, `users` e `alembic_version` estavam ausentes após a limpeza. O script `deploy/reset-supabase-flask-schema.sql` aborta se detectar dados, `public.users` ou `alembic_version`; também remove as políticas `factorpro_storage_*` dependentes das funções antigas, preservando bucket e arquivos. `/cadastre-se` cria conta como VIEWER inativa; link de confirmação de uso único, válido 24h, ativa o usuário. Configurar SMTP com `MAIL_USE_TLS` (não `MAI_USER_TLS`), `MAIL_PASSWORD` de senha de app Gmail e `FRONTEND_BASE_URL`. O script de migração usa o host informado, valida o project ref e solicita a senha do banco em entrada oculta. `deploy/supabase-admin.sql` cria ou redefine `claudionorpeixinhoweb@gmail.com` como ADMIN com senha inicial `@csp1974` (troca obrigatória); `flask seed` local usa `MASTER_ADMIN_PASSWORD`, padrão dev `@Pitico`. Em produção configurar `MASTER_ADMIN_EMAIL` e `MASTER_ADMIN_PASSWORD` como secrets. O piloto PWA no Render + Neon usa Dockerfile multi-stage, PostgreSQL e seed.
 
 Diagnóstico Vercel mais recente (05/12): após configurar as secrets, `/api/health` alcançou a consulta PostgreSQL mas o Psycopg2 acusou `invalid connection option "supa"`. `backend/app/config.py` agora filtra parâmetros de query da URL para manter somente opções conhecidas pelo libpq (ex.: `sslmode`, `connect_timeout`) e ignorar metadados extras Supabase/Vercel/Prisma. Publicar a alteração e redeployar antes de validar novamente `/api/health`; não compartilhar a URL nem senha.
+
+### Módulo Receitas/Despesas (14/12/2026)
+
+- Novo cadastro em **Cadastros → Receitas/Despesas** (logo abaixo de Boletos) e relatório em **Financeiro → Rel. Receitas/Despesas**. Rotas SPA: `/receitas-despesas`, `/receitas-despesas/novo`, `/receitas-despesas/:id/editar`, `/receitas-despesas/:id` e `/receitas-despesas/relatorio`.
+- Entidade `CashEntry` (`RD-00001`), tipos `RECEITA`/`DESPESA`, situações `PENDENTE`/`PAGO`/`CANCELADO`, cliente opcional, categoria, forma de pagamento, vencimento e observações. Valores são informados e gravados exatamente; nada é calculado automaticamente. Exclusão é lógica e somente ADMIN; ADMIN/OPERATOR criam, editam e alteram situação; VIEWER consulta e exporta.
+- API `/api/cash-entries` com CRUD, `/options`, `/<id>/status`, `/report/summary`, `/report/whatsapp`, `/report/export/pdf|xlsx` e `/report/email`. Relatório filtra por período, cliente, tipo, situação, categoria e busca; cards, gráficos, PDF/XLSX, WhatsApp editável, e-mail e Excel da listagem (`/api/export/cash-entries/xlsx`) seguem os padrões dos demais módulos, com auditoria.
+- Banco: migração Alembic `3f8a6c1d9e74_cash_entries.py` (revises `9c2f4a7b1d30`), aplicada no SQLite local após backup. Para Supabase/Vercel, executar `deploy/cash-entries-supabase.sql` no SQL Editor antes de publicar e manter `deploy/enable-rls-supabase.sql` aplicado depois da criação da tabela. O script é idempotente por estrutura, aborta se `public.users`/`public.clients` não existirem e não apaga registros. **Não foi aplicado nem validado remotamente neste workspace.**
 
 ### Ajustes de interface mais recentes (07/12/2026)
 
@@ -42,6 +49,7 @@ Sistema profissional de gestão de factoring. As **oito etapas** do escopo estã
 | **6** | **Empréstimos**: parcelas, exposição, relatório, duplicata, e-mail/WhatsApp e selects com seta única                                                                       | ✅ Concluída |
 | **7** | **Relatório Geral unificado** (cheques, boletos e empréstimos) e **identidade visual personalizável** (nome/ícone do app e logo real em todas as exportações)              | ✅ Concluída |
 | **8** | **Excel nas listagens**, **backup diário**, **atendente virtual** (texto/voz), **situação única** no Relatório Geral e **múltiplas fotos** em cheques/boletos/recebimentos | ✅ Concluída |
+| **RD** | **Receitas/Despesas**: cadastro, lista/detalhe, relatório em Financeiro, exportações e API | ✅ Concluída |
 
 ### Atalho local de inicialização (Windows)
 
@@ -100,6 +108,8 @@ FACTOR PRO/
 ├── deploy/render-start.sh     ← migrações, seed idempotente e inicialização WSGI
 ├── deploy/migrate-supabase.ps1 / reset-supabase-flask-schema.sql / supabase-admin.sql
 │                               ← conexão, limpeza protegida do schema vazio e admin inicial
+├── deploy/cash-entries-supabase.sql / enable-rls-supabase.sql
+│                               ← cria cash_entries no Supabase e aplica RLS das tabelas Flask
 ├── README.md                  ← como instalar e rodar
 ├── PROGRESSO.md               ← memo de retomada das etapas concluídas (até Etapa 7; Etapa 8 neste arquivo)
 ├── .gitignore
@@ -111,13 +121,13 @@ FACTOR PRO/
 │   │   ├── cli.py             ← seed, seed-demo, reset-admin-password, create-db, backup
 │   │   ├── api/               ← blueprints REST
 │   │   │   ├── auth.py  users.py  clients.py  cheques.py  boletos.py
-│   │   │   ├── operations.py  receipts.py  reports.py  loans.py  agenda.py
+│   │   │   ├── cash_entries.py  operations.py  receipts.py  reports.py  loans.py  agenda.py
 │   │   │   ├── dashboard.py  settings.py  documents_utils.py  list_exports.py
-│   │   ├── models/            ← user, client, cheque, boleto, operation, receipt, loan, installment, agenda_event, document, document_attachment, audit, setting, reset_token, report_filter, base
-│   │   ├── services/          ← regras de negócio: clients, documents, operations, receipts, reports, report_filters, dashboard, audit, email, loans, loans_report, branding, backup, list_exports
+│   │   ├── models/            ← user, client, cheque, boleto, cash_entry, operation, receipt, loan, installment, agenda_event, document, document_attachment, audit, setting, reset_token, report_filter, base
+│   │   ├── services/          ← regras de negócio: clients, documents, operations, receipts, cash_entries, cash_entries_report, reports, report_filters, dashboard, audit, email, loans, loans_report, branding, backup, list_exports
 │   │   └── utils/             ← validators, responses, security (throttling), files
-│   ├── migrations/versions/   ← migrações até a7c4e1b9d2f3_document_attachments.py + 1f4b8c2d9a30_shared_agenda_events.py + 2a9c6d1e4f80_link_loans_to_operations.py
-│   ├── tests/                 ← pytest (inclui agenda, auth, CLI, clientes, documentos, operações, relatórios, empréstimos, backup, fotos e exportações)
+│   ├── migrations/versions/   ← migrações até a7c4e1b9d2f3_document_attachments.py + 1f4b8c2d9a30_shared_agenda_events.py + 2a9c6d1e4f80_link_loans_to_operations.py + 3f8a6c1d9e74_cash_entries.py
+│   ├── tests/                 ← pytest (inclui agenda, auth, CLI, clientes, documentos, operações, relatórios, empréstimos, receitas/despesas, backup, fotos e exportações)
 │   ├── instance/              ← factorpro.db + uploads/ + backups/ (NÃO versionar)
 │   ├── requirements.txt  wsgi.py  .flaskenv  .env.example
 ├── frontend/
@@ -128,7 +138,7 @@ FACTOR PRO/
 │   │   ├── context/           ← AuthContext, ThemeContext, ToastContext, BrandContext
 │   │   ├── hooks/             ← useDebouncedValue, useInstallPrompt
 │   │   ├── components/        ← layout/ (AssistantWidget), ui/ (ExportXlsxButton, ProtectedImage), form/, documents/ (PhotoCapture), Logo.jsx
-│   │   ├── pages/             ← HomePage pública, Agenda, Dashboard, auth/, clients/, cheques/, boletos/, operacoes/, recebimentos/, recibos/, relatorios/, emprestimos/, Settings, Admin
+│   │   ├── pages/             ← HomePage pública, Agenda, Dashboard, auth/, clients/, cheques/, boletos/, cashEntries/, operacoes/, recebimentos/, recibos/, relatorios/, emprestimos/, Settings, Admin
 │   │   └── utils/format.js
 │   ├── public/                ← manifest.webmanifest, sw.js, favicon.svg, icons/
 │   ├── dist/                  ← build servido pelo Flask (single deployment)
@@ -292,6 +302,7 @@ Todas as tabelas de domínio têm `TimestampMixin` (created/updated + `created_b
 | `clients`               | code (`CLI-0001`), name, person_type (PF/PJ), document (normalizado), contatos/endereço, registered_at, operational_limit, status (ATIVO/INATIVO)                                                                                                |
 | `cheques`               | code (`CHQ-00001`), number, bank, agency, account, identifier, client*id, issuer_document/name, nominal_amount, discount_amount, interest_amount, other_expenses, **net_amount**, applied_limit, issue/due/operation_date, status, attachment*\* |
 | `boletos`               | code (`BOL-00001`), identifier, barcode, bank, client*id, beneficiary_document/name, original_amount, discount_amount, other_expenses, **net_amount**, applied_limit, issue/due/operation_date, status, **operation_id**, attachment*\*          |
+| `cash_entries`          | code (`RD-00001`), kind (`RECEITA`/`DESPESA`), description, category, **amount informado**, entry_date, due_date, payment_method, status (`PENDENTE`/`PAGO`/`CANCELADO`), notes, client_id opcional, soft delete e auditoria                                                          |
 | `operations`            | code (`OPR-00001`), client_id, operation_date, description, status (ABERTA/FECHADA), notes — cheques/boletos e empréstimos vinculados; totais derivados por grupo                                                                                                               |
 | `receipts`              | code (`REC-00001`), document*kind (CHEQUE/BOLETO), document_id, client_id, receipt_date, amount, notes, attachment*\* — baixa **manual** e auditada                                                                                              |
 | `document_attachments`  | document*kind (`CHEQUE`/`BOLETO`/`RECEIPT`), document_id, path, name, size, content_type — **várias fotos** por documento, com soft delete; coluna legada `attachment*\*` preservada                                                             |
@@ -312,6 +323,8 @@ Todas as tabelas de domínio têm `TimestampMixin` (created/updated + `created_b
 - **OperationStatus**: `ABERTA`, `FECHADA`.
 - **LoanStatus**: `ABERTA`, `QUITADA`, `CANCELADA` (`ALL` para filtros).
 - **DocumentKind**: `CHEQUE`, `BOLETO` (discriminador usado por `receipts`).
+- **CashEntryKind**: `RECEITA`, `DESPESA`.
+- **CashEntryStatus**: `PENDENTE`, `PAGO`, `CANCELADO`.
 - **AuditAction**: `CREATE, UPDATE, DELETE, LOGIN, LOGIN_FAILED, LOGOUT,
 STATUS_CHANGE, PASSWORD_CHANGE, PASSWORD_RESET, EXPORT`.
 
@@ -343,8 +356,9 @@ Dashboard autenticado em `/dashboard`.
 | **operations**    | `GET /` `GET /available-documents?client_id=` `GET /available-loans?client_id=` `GET /<id>` `POST /` `PUT /<id>` `PATCH /<id>/status` `DELETE /<id>` (ADMIN)                                                                                                                                                                                   |
 | **receipts**      | `GET /` `GET /open-documents` `GET /<id>` `GET /<id>/recibo` `POST /` `PUT /<id>` `DELETE /<id>` (estorno, ADMIN) + `POST/GET/DELETE /<id>/attachment` + `GET/POST /<id>/photos`, `GET/DELETE /<id>/photos/<attachment_id>` (upload/remoção: ADMIN/OPERATOR)                                                                                  |
 | **loans**         | `GET /` (search, status, client_id, date_from/to, sort, order) `GET /<id>` `GET /<id>/duplicata` `POST /` `PUT /<id>` `PATCH /<id>/status` `PATCH /<id>/installments/<id>/status` `DELETE /<id>` (ADMIN) · `GET /report/summary` `GET /report/export/pdf` `GET /report/export/xlsx` `GET /report/whatsapp?client_id=` `POST /report/email`    |
+| **cash entries**  | `GET /` `GET /options` `GET /<id>` `POST /` `PUT /<id>` `PATCH /<id>/status` `DELETE /<id>` (ADMIN) · `GET /report/summary` `GET /report/whatsapp` `GET /report/export/pdf` `GET /report/export/xlsx` `POST /report/email` (filtros: date_from, date_to, client_id, kind, status, category, search)                                                                  |
 | **reports**       | `GET /summary` `GET /whatsapp?client_id=` `GET /export/pdf` `GET /export/xlsx` (filtros: date_from, date_to, client_id, kind=CHEQUE\|BOLETO\|EMPRESTIMO, status, loan_status, overdue, search) · `GET /filters` `POST /filters` `DELETE /filters/<id>` (filtros salvos do próprio usuário)                                                    |
-| **list exports**  | `GET /export/<resource>/xlsx` · `GET /export/resources` — resource: `clients`, `cheques`, `boletos`, `operations`, `receipts`, `loans` (todos os autenticados) e `users`, `audit` (ADMIN); mesmos filtros da listagem, sem paginação                                                                                                          |
+| **list exports**  | `GET /export/<resource>/xlsx` · `GET /export/resources` — resource: `clients`, `cheques`, `boletos`, `cash-entries`, `operations`, `receipts`, `loans` (todos os autenticados) e `users`, `audit` (ADMIN); mesmos filtros da listagem, sem paginação                                                                                                          |
 | **dashboard**     | `GET /summary` (filtros: date_from, date_to, client_id)                                                                                                                                                                                                                                                                                       |
 | **alerts**        | `GET /alerts` (autenticado) — clientes inadimplentes, títulos e parcelas de empréstimo vencidos e total em atraso; apenas informativo                                                                                                                                                                                                           |
 | **quick entries** | `GET/POST /` `PATCH /<id>/complete` `DELETE /<id>` (ADMIN/OPERATOR para gravar, concluir e remover) — rascunhos compartilhados de cheque, boleto e empréstimo, fora dos totais até o cadastro completo                                                                                                                                             |
@@ -381,6 +395,15 @@ clients, loans, installments, counts, filters, period_label, generated_at`.
   `POST /report/email` recebe `{to, message}` e os filtros na **query string**; responde
   `email_sent, subject, preview`. A duplicata `/<id>/duplicata` devolve `item,
 company, generated_at` **sem gravar nada**.
+- **Receitas/Despesas**: chaves `kind, description, category, amount, entry_date,
+  due_date, payment_method, status, notes, client_id` (opcional). O valor é gravado
+  exatamente como informado; `kind=RECEITA|DESPESA` e
+  `status=PENDENTE|PAGO|CANCELADO`. `GET /<id>` inclui `history` (auditoria).
+  O relatório usa `date_from, date_to, client_id, kind, status, category, search`;
+  `/report/summary` devolve `cards, by_kind, by_status, by_month, by_category,
+  entries, counts, filters, period_label, generated_at`. `/report/whatsapp` devolve
+  resumo editável; `/report/email` recebe `{to, message}` com filtros na query string
+  e responde `email_sent, subject, preview`.
 - **Relatório Geral unificado**: filtros `date_from, date_to, client_id,
 kind=CHEQUE|BOLETO|EMPRESTIMO, status (do título), loan_status (do empréstimo),
 overdue, search`. Títulos são filtrados por `operation_date`/`loan_date`;

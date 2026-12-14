@@ -83,11 +83,11 @@ async function api(token, method, route, body) {
   return { status: response.status, data }
 }
 
-async function apiLogin() {
+async function apiLogin(password = ADMIN_PASSWORD) {
   const response = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+    body: JSON.stringify({ email: ADMIN_EMAIL, password }),
   })
   if (!response.ok) {
     throw new Error(
@@ -177,7 +177,7 @@ async function main() {
 
   console.log(`Base: ${BASE}`)
   const apiSession = await ensureAdmin()
-  const token = apiSession.access_token
+  let token = apiSession.access_token
   await cleanup(token)
 
   let session
@@ -248,6 +248,9 @@ async function main() {
     await evaluate(cdp, '__click(\'button[type="submit"]\')')
     await waitFor(cdp, "location.pathname === '/dashboard'", 'entrada no dashboard', 20000)
     check('login e troca de senha concluidos', true)
+    // A troca de senha incrementa token_version; o token usado nas chamadas de
+    // auditoria precisa ser emitido com a senha nova.
+    token = (await apiLogin(NEW_PASSWORD)).access_token
 
     /* -------------------------------------------------- 1. cadastrar cliente */
     await goto(cdp, '/clientes/novo', { ready: '!!document.querySelector("#client-form")' })
@@ -574,7 +577,22 @@ async function main() {
       createdFilter.status === 201 && createdFilter.data?.item?.filters?.overdue === true,
       `status ${createdFilter.status}`,
     )
+    // O filtro foi criado pela API fora da tela; saia e volte para forçar o
+    // carregamento da lista salva pelo componente.
+    await goto(cdp, '/dashboard')
     await goto(cdp, '/relatorios')
+    const debugFilters = await evaluate(
+      cdp,
+      `(async () => { const r = await fetch('/api/reports/filters'); return { status: r.status, body: (await r.text()).slice(0, 500) }; })()`,
+    )
+    console.log('DEBUG filtros via browser:', JSON.stringify(debugFilters))
+    const debugRefresh = await evaluate(
+      cdp,
+      `(async () => { const r = await fetch('/api/auth/refresh', { method: 'POST' }); return { status: r.status, body: (await r.text()).slice(0, 300) }; })()`,
+    )
+    console.log('DEBUG refresh via browser:', JSON.stringify(debugRefresh))
+    const debugApiFilters = await api(token, 'GET', '/reports/filters')
+    console.log('DEBUG filtros via API token:', JSON.stringify(debugApiFilters).slice(0, 500))
     await waitFor(
       cdp,
       `document.body.innerText.includes("${savedFilterName}")`,

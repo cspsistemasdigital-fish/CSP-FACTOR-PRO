@@ -38,7 +38,7 @@
 
 .agenda-view-switch { display: inline-flex; flex: 0 0 auto; padding: 4px; border: 1px solid var(--fp-border); border-radius: 10px; background: var(--fp-surface-2); }
 .agenda-view-switch button { min-width: 68px; padding: 7px 10px; border: 0; border-radius: 7px; color: var(--fp-muted); background: transparent; font-size: .79rem; font-weight: 700; }
-.agenda-view-switch button.active { color: var(--fp-inverse); background: var(--fp-dark); box-shadow: var(--fp-shadow-xs); }
+.agenda-view-switch button.active { color: #fffdf8; background: var(--fp-dark); box-shadow: var(--fp-shadow-xs); }
 
 .agenda-summary { display: flex; align-items: center; gap: 24px; margin-bottom: 14px; padding: 11px 16px; }
 .agenda-summary > div { display: flex; align-items: center; gap: 10px; }

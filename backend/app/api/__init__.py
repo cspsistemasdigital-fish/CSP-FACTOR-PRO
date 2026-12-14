@@ -3,6 +3,7 @@ from .alerts import bp as alerts_bp
 from .agenda import bp as agenda_bp
 from .auth import bp as auth_bp
 from .boletos import bp as boletos_bp
+from .cash_entries import bp as cash_entries_bp
 from .cheques import bp as cheques_bp
 from .clients import bp as clients_bp
 from .dashboard import bp as dashboard_bp
@@ -25,6 +26,7 @@ def register_blueprints(app):
         clients_bp,
         cheques_bp,
         boletos_bp,
+        cash_entries_bp,
         operations_bp,
         loans_bp,
         receipts_bp,

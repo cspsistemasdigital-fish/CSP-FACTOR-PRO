@@ -21,6 +21,7 @@ const NAV_SECTIONS = [
       { to: '/emprestimos', label: 'Empréstimos', icon: 'bi-cash-stack' },
       { to: '/cheques', label: 'Cheques', icon: 'bi-journal-check' },
       { to: '/boletos', label: 'Boletos', icon: 'bi-receipt' },
+      { to: '/receitas-despesas', label: 'Receitas/Despesas', icon: 'bi-coin' },
     ],
   },
   {
@@ -29,6 +30,7 @@ const NAV_SECTIONS = [
       { to: '/operacoes', label: 'Operações', icon: 'bi-arrow-left-right' },
       { to: '/recebimentos', label: 'Recebimentos', icon: 'bi-cash-coin' },
       { to: '/emprestimos/relatorio', label: 'Rel. Empréstimos', icon: 'bi-bar-chart-line' },
+      { to: '/receitas-despesas/relatorio', label: 'Rel. Receitas/Despesas', icon: 'bi-bar-chart-line' },
       { to: '/relatorios', label: 'Relatórios', icon: 'bi-graph-up-arrow' },
     ],
   },

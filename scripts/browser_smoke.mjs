@@ -458,7 +458,13 @@ async function main() {
     )
     check(
       'menu de cadastros segue a ordem solicitada',
-      JSON.stringify(cadastroOrder) === JSON.stringify(['Clientes', 'Empréstimos', 'Cheques', 'Boletos']),
+      JSON.stringify(cadastroOrder) === JSON.stringify([
+        'Clientes',
+        'Empréstimos',
+        'Cheques',
+        'Boletos',
+        'Receitas/Despesas',
+      ]),
     )
     await goto(cdp, '/agenda', { ready: '!!document.querySelector(".agenda-calendar")' })
     check(
@@ -536,6 +542,35 @@ async function main() {
     await audit(cdp, 'boleto-detalhe')
     await goto(cdp, '/boletos/novo', { ready: '!!document.querySelector("#boleto-form")' })
     await shot(cdp, '15-boleto-novo')
+
+    /* ------------------------------------------- receitas e despesas */
+    await goto(cdp, '/receitas-despesas', {
+      ready: '!!document.querySelector(".stats-strip") && document.body.innerText.includes("Receitas/Despesas")',
+    })
+    check(
+      'receitas e despesas mostra os totais informados',
+      /receitas/i.test(await evaluate(cdp, 'document.querySelector(".stats-strip").innerText')) &&
+        /despesas/i.test(await evaluate(cdp, 'document.querySelector(".stats-strip").innerText')),
+    )
+    await shot(cdp, '15b-receitas-despesas')
+    await audit(cdp, 'receitas-despesas')
+    await goto(cdp, '/receitas-despesas/novo', { ready: '!!document.querySelector("#cash-entry-form")' })
+    const cashFormText = await evaluate(cdp, 'document.querySelector("#cash-entry-form").innerText')
+    check(
+      'formulario de receitas/despesas traz tipo, nome e valor',
+      ['Tipo', 'Nome', 'Valor'].every((label) => cashFormText.includes(label)),
+    )
+    await shot(cdp, '15c-receitas-despesas-novo')
+    await audit(cdp, 'receitas-despesas-novo')
+    await goto(cdp, '/receitas-despesas/relatorio', {
+      ready: "document.querySelectorAll('.stat-grid > *').length >= 4",
+    })
+    check(
+      'relatorio de receitas/despesas traz abas e cards',
+      (await evaluate(cdp, 'document.querySelectorAll(".fp-tab").length')) === 3,
+    )
+    await shot(cdp, '15d-receitas-despesas-relatorio')
+    await audit(cdp, 'receitas-despesas-relatorio')
 
     /* ------------------------------------------- modulos das etapas 2 e 3 */
     await goto(cdp, '/operacoes', { ready: '!!document.querySelector(".filter-bar")' })

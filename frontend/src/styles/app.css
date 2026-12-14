@@ -6835,3 +6835,26 @@ code {
     display: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Receitas/Despesas — indicators that keep AA contrast in both themes
+   -------------------------------------------------------------------------- */
+.cash-income-text {
+  color: var(--fp-green-text, #0f6b47) !important;
+}
+
+.cash-expense-text {
+  color: var(--fp-danger-text, #a32929) !important;
+}
+
+.type-chip.cash-income {
+  color: var(--fp-green-text, #0f6b47);
+  background: rgba(22, 132, 91, 0.12);
+  border: 1px solid rgba(22, 132, 91, 0.25);
+}
+
+.type-chip.cash-expense {
+  color: var(--fp-danger-text, #a32929);
+  background: rgba(180, 45, 45, 0.10);
+  border: 1px solid rgba(180, 45, 45, 0.22);
+}

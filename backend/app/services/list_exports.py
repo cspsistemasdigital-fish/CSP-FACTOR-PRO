@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timezone
 from io import BytesIO
+import re
 
 from flask import current_app
 from sqlalchemy import false
@@ -17,6 +18,7 @@ from ..extensions import db
 from ..models import (
     AuditLog,
     Boleto,
+    CashEntry,
     Cheque,
     Client,
     ClientStatus,
@@ -28,6 +30,7 @@ from ..models import (
 )
 from ..utils.validators import clean_text
 from .branding import brand_logo_path, company_display_name, export_slug
+from .cash_entries import _apply_filters as _apply_cash_entry_filters
 from .clients import overdue_client_ids, serialize_clients
 from .documents import _apply_filters as _apply_document_filters
 from .loans import _apply_filters as _apply_loan_filters
@@ -38,6 +41,7 @@ RESOURCE_LABELS = {
     "clients": "Clientes",
     "cheques": "Cheques",
     "boletos": "Boletos",
+    "cash-entries": "Receitas/Despesas",
     "operations": "Operações",
     "receipts": "Recebimentos",
     "loans": "Empréstimos",
@@ -180,6 +184,26 @@ def build_rows(resource: str, args) -> dict | None:
             money_columns = (8, 9, 10, 11, 12)
         return {"headers": headers, "rows": rows, "money_columns": money_columns, "percent_columns": (), "link_columns": {len(headers): photo_urls}}
 
+    if resource == "cash-entries":
+        query = _apply_cash_entry_filters(
+            CashEntry.query.filter(CashEntry.is_deleted.is_(False)), args
+        )
+        items = [item.to_dict() for item in query.all()]
+        headers = [
+            "Código", "Tipo", "Nome", "Categoria", "Valor", "Data do lançamento",
+            "Vencimento", "Forma de pagamento", "Situação", "Cliente", "Observações",
+        ]
+        rows = [
+            [
+                item["code"], item["kind_label"], item["description"], item.get("category") or "",
+                item["amount"], item.get("entry_date") or "", item.get("due_date") or "",
+                item.get("payment_method") or "", item["status_label"],
+                (item.get("client") or {}).get("name") or "", item.get("notes") or "",
+            ]
+            for item in items
+        ]
+        return {"headers": headers, "rows": rows, "money_columns": (4,), "percent_columns": ()}
+
     if resource == "operations":
         query = _apply_operation_filters(Operation.query.filter(Operation.is_deleted.is_(False)), args)
         items = [item.to_dict(include_items=False) for item in query.order_by(Operation.operation_date.desc(), Operation.id.desc()).all()]
@@ -281,7 +305,8 @@ def render_list_xlsx(spec: dict, title: str, company: dict) -> bytes:
 
     wb = Workbook()
     ws = wb.active
-    ws.title = title[:31]
+    safe_title = re.sub(r"[\\/*?:\[\]]", "-", title).strip() or "Exportacao"
+    ws.title = safe_title[:31]
 
     header_fill = PatternFill("solid", fgColor="123D32")
     header_font = Font(color="FFFFFF", bold=True)
