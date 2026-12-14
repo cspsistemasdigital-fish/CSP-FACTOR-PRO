@@ -2056,6 +2056,19 @@ small {
 
 .mobile-filter-disclosure[open] > .mobile-filter-content {
   display: block;
+  margin-bottom: 1.5rem;
+}
+
+.mobile-filter-disclosure[open] {
+  margin-bottom: 1rem;
+}
+
+.stat-grid {
+  margin-top: 1rem;
+}
+
+.fp-panel {
+  margin-top: 1rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -6018,6 +6031,11 @@ select.fp-input,
 
   .mobile-filter-disclosure[open] > .mobile-filter-content {
     display: block;
+    margin-bottom: 1rem;
+  }
+
+  .mobile-filter-disclosure[open] {
+    margin-bottom: 0.85rem;
   }
 
   .content {
