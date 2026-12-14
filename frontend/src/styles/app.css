@@ -2056,15 +2056,15 @@ small {
 
 .mobile-filter-disclosure[open] > .mobile-filter-content {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
 }
 
 .mobile-filter-disclosure[open] {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
 }
 
 .filters-spacer {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 .processing-message {
@@ -2072,7 +2072,7 @@ small {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  margin: 0.5rem 0;
+  margin: 0.25rem 0;
   background: var(--fp-surface-2);
   border: 1px solid var(--fp-border);
   border-radius: var(--fp-radius);
@@ -2083,11 +2083,11 @@ small {
 }
 
 .stat-grid {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 .fp-panel {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -6050,11 +6050,11 @@ select.fp-input,
 
   .mobile-filter-disclosure[open] > .mobile-filter-content {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.25rem;
   }
 
   .mobile-filter-disclosure[open] {
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.25rem;
   }
 
   .content {
