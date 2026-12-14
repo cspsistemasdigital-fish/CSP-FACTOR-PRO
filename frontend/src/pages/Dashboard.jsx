@@ -59,9 +59,9 @@ export default function Dashboard() {
   const { user } = useAuth()
   const { isDark } = useTheme()
   const toast = useToast()
-  const [preset, setPreset] = useState('all')
-  const [draft, setDraft] = useState({ from: '', to: '', client: null })
-  const [applied, setApplied] = useState({ from: '', to: '', client: null })
+  const [preset, setPreset] = useState('mes_atual')
+  const [draft, setDraft] = useState(presetRange('mes_atual'))
+  const [applied, setApplied] = useState(presetRange('mes_atual'))
   const [data, setData] = useState(emptySummary)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -217,6 +217,51 @@ export default function Dashboard() {
     () => [
       { name: 'Líquido lançado', data: (data.by_month || []).map((item) => Number(item.net || 0)) },
       { name: 'Recebido', data: (data.by_month || []).map((item) => Number(item.received || 0)) },
+    ],
+    [data.by_month],
+  )
+
+  const cashOptions = useMemo(
+    () => ({
+      chart: {
+        type: 'bar',
+        background: 'transparent',
+        fontFamily: 'inherit',
+        toolbar: { show: false },
+      },
+      theme: { mode: chartsTheme },
+      colors: ['#16845B', '#C45252'],
+      plotOptions: { bar: { columnWidth: '45%', borderRadius: 6, borderRadiusApplication: 'end' } },
+      dataLabels: { enabled: false },
+      grid: { borderColor: mutedLine, strokeDashArray: 4 },
+      xaxis: {
+        categories: (data.by_month || []).map((item) => item.label),
+        labels: { style: { colors: textColor } },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+      },
+      yaxis: {
+        labels: {
+          style: { colors: textColor },
+          formatter: (value) =>
+            value >= 1000000
+              ? `R$ ${(value / 1000000).toFixed(1)} mi`
+              : value >= 1000
+                ? `R$ ${(value / 1000).toFixed(0)} mil`
+                : `R$ ${value}`,
+        },
+      },
+      legend: { labels: { colors: textColor }, position: 'top', horizontalAlign: 'left' },
+      tooltip: { y: { formatter: (value) => formatBRL(value) } },
+      noData: { text: 'Sem receitas ou despesas no período', style: { color: textColor } },
+    }),
+    [chartsTheme, data.by_month, textColor, mutedLine],
+  )
+
+  const cashSeries = useMemo(
+    () => [
+      { name: 'Receitas', data: (data.by_month || []).map((item) => Number(item.income || 0)) },
+      { name: 'Despesas', data: (data.by_month || []).map((item) => Number(item.expense || 0)) },
     ],
     [data.by_month],
   )
@@ -385,6 +430,14 @@ export default function Dashboard() {
           tone="light"
           loading={loading}
         />
+        <StatCard
+          label="Saldo de caixa"
+          value={formatBRL(cards.cash_balance || 0)}
+          hint={`Receitas ${formatBRL(cards.income_total || 0)} · Despesas ${formatBRL(cards.expense_total || 0)}`}
+          icon="bi-cash-coin"
+          tone={Number(cards.cash_balance || 0) >= 0 ? 'green' : 'danger'}
+          loading={loading}
+        />
       </div>
 
       <div className="dash-grid-2">
@@ -417,6 +470,23 @@ export default function Dashboard() {
               key={`bar-${chartsTheme}-${cards.operations_total}`}
               options={barOptions}
               series={barSeries}
+              type="bar"
+              height={290}
+            />
+          )}
+        </Panel>
+        <Panel
+          title="Receitas x Despesas por mês"
+          subtitle="Valores informados nos lançamentos de Receitas/Despesas."
+          icon="bi-coin"
+        >
+          {loading ? (
+            <LoadingBlock label="Carregando gráfico…" />
+          ) : (
+            <Chart
+              key={`cash-${chartsTheme}-${(data.by_month || []).length}`}
+              options={cashOptions}
+              series={cashSeries}
               type="bar"
               height={290}
             />

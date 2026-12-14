@@ -11,7 +11,7 @@ from decimal import Decimal
 from sqlalchemy import func
 
 from ..extensions import db
-from ..models import Boleto, Cheque, Client, ClientStatus, DocumentStatus, Operation, Receipt
+from ..models import Boleto, CashEntry, CashEntryKind, CashEntryStatus, Cheque, Client, ClientStatus, DocumentStatus, Operation, Receipt
 from .clients import exposure_map
 
 
@@ -119,6 +119,18 @@ def build_dashboard(date_from: date | None, date_to: date | None, client_id: int
     if client_id:
         receipt_q = receipt_q.filter(Receipt.client_id == client_id)
         operation_q = operation_q.filter(Operation.client_id == client_id)
+
+    cash_q = CashEntry.query.filter(CashEntry.is_deleted.is_(False))
+    if date_from:
+        cash_q = cash_q.filter(CashEntry.entry_date >= date_from)
+    if date_to:
+        cash_q = cash_q.filter(CashEntry.entry_date <= date_to)
+    if client_id:
+        cash_q = cash_q.filter(CashEntry.client_id == client_id)
+
+    income_total = _sum(cash_q.filter(CashEntry.kind == CashEntryKind.INCOME), CashEntry.amount)
+    expense_total = _sum(cash_q.filter(CashEntry.kind == CashEntryKind.EXPENSE), CashEntry.amount)
+    cash_balance = income_total - expense_total
 
     clients_query = Client.query.filter(Client.is_deleted.is_(False))
     clients_total = clients_query.count()
@@ -255,7 +267,7 @@ def build_dashboard(date_from: date | None, date_to: date | None, client_id: int
     # Monthly movement (derived sums of real records) -------------------------
     keys = _month_keys(today, date_from, date_to)
     monthly = {
-        key: {"month": key, "label": f"{key[5:7]}/{key[:4]}", "documents": 0, "nominal": 0.0, "net": 0.0, "received": 0.0, "receipts": 0}
+        key: {"month": key, "label": f"{key[5:7]}/{key[:4]}", "documents": 0, "nominal": 0.0, "net": 0.0, "received": 0.0, "receipts": 0, "income": 0.0, "expense": 0.0}
         for key in keys
     }
     for model, amount_column in ((Cheque, Cheque.nominal_amount), (Boleto, Boleto.original_amount)):
@@ -275,12 +287,21 @@ def build_dashboard(date_from: date | None, date_to: date | None, client_id: int
         if key in monthly:
             monthly[key]["receipts"] += 1
             monthly[key]["received"] += float(amount or 0)
+    for entry_date, kind, amount in cash_q.with_entities(CashEntry.entry_date, CashEntry.kind, CashEntry.amount).all():
+        key = entry_date.isoformat()[:7] if entry_date else None
+        if key in monthly:
+            if kind == CashEntryKind.INCOME:
+                monthly[key]["income"] += float(amount or 0)
+            elif kind == CashEntryKind.EXPENSE:
+                monthly[key]["expense"] += float(amount or 0)
     by_month = [
         {
             **bucket,
             "nominal": round(bucket["nominal"], 2),
             "net": round(bucket["net"], 2),
             "received": round(bucket["received"], 2),
+            "income": round(bucket.get("income", 0.0), 2),
+            "expense": round(bucket.get("expense", 0.0), 2),
         }
         for bucket in monthly.values()
     ]
@@ -347,6 +368,9 @@ def build_dashboard(date_from: date | None, date_to: date | None, client_id: int
             "overdue_count": overdue_count,
             "due_soon_total": float(due_soon_total),
             "due_soon_count": due_soon_count,
+            "income_total": float(income_total),
+            "expense_total": float(expense_total),
+            "cash_balance": float(cash_balance),
         },
         "by_type": by_type,
         "by_status": [
