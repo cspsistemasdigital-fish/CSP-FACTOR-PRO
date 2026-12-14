@@ -493,6 +493,77 @@ export default function RelatorioReceitasDespesas() {
           </button>
         </PageHeader>
 
+        {/* Filtros rápidos apenas em desktop (PC/Notebook) */}
+        <div className="d-none d-lg-block dashboard-quick-filters">
+          <button type="button" className="btn btn-light" onClick={load} disabled={loading}>
+            <i className={`bi ${loading ? 'arrow-repeat spin' : 'arrow-clockwise'}`} /> Atualizar
+          </button>
+          <label className="filter-select quick-filter">
+            <span>Mês</span>
+            <select
+              className="form-select fp-input"
+              value={draft.date_from.slice(5, 7) || ''}
+              onChange={(event) => {
+                const month = event.target.value
+                const year = draft.date_from.slice(0, 4) || new Date().getFullYear()
+                const from = `${year}-${month.padStart(2, '0')}-01`
+                const d = new Date(year, month, 0)
+                const to = `${year}-${String(month).padStart(2, '0')}-${d.getDate()}`
+                setDraft({ ...draft, date_from: from, date_to: to })
+              }}
+            >
+              <option value="">Todos</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                <option key={m} value={String(m).padStart(2, '0')}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="filter-select quick-filter">
+            <span>Ano</span>
+            <select
+              className="form-select fp-input"
+              value={draft.date_from.slice(0, 4) || ''}
+              onChange={(event) => {
+                const year = event.target.value
+                const month = draft.date_from.slice(5, 7) || '01'
+                const from = `${year}-${month}-01`
+                const to = `${year}-12-31`
+                setDraft({ ...draft, date_from: from, date_to: to })
+              }}
+            >
+              <option value="">Todos</option>
+              {[2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
+                <option key={y} value={String(y)}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="filter-field quick-filter">
+            <span>Período de</span>
+            <input
+              type="date"
+              className="form-control fp-input"
+              value={draft.date_from}
+              max={draft.date_to || undefined}
+              onChange={(event) => setDraft({ ...draft, date_from: event.target.value })}
+            />
+            <span className="cell-sub" style={{ marginLeft: '6px', color: '#666' }}>até</span>
+            <input
+              type="date"
+              className="form-control fp-input"
+              value={draft.date_to}
+              min={draft.date_from || undefined}
+              onChange={(event) => setDraft({ ...draft, date_to: event.target.value })}
+            />
+          </label>
+          <button type="button" className="btn btn-outline-primary" onClick={applyFilters}>
+            <i className="bi bi-funnel" /> Aplicar
+          </button>
+        </div>
+
         <MobileFilterDisclosure>
           <form className="filter-bar" onSubmit={applyFilters}>
             <div className="preset-row" role="group" aria-label="Períodos rápidos">

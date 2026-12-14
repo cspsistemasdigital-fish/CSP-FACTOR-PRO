@@ -1953,6 +1953,44 @@ small {
   text-transform: none;
 }
 
+.dashboard-quick-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.dashboard-quick-filters .quick-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.dashboard-quick-filters .quick-filter > span {
+  color: var(--fp-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dashboard-quick-filters .quick-filter .form-select,
+.dashboard-quick-filters .quick-filter .form-control {
+  font-size: 0.85rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.dashboard-quick-filters .quick-filter .form-control {
+  width: 110px;
+  display: inline-block;
+}
+
+.dashboard-quick-filters .quick-filter .cell-sub {
+  color: var(--fp-muted);
+  font-size: 0.75rem;
+}
+
 .stats-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));

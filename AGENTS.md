@@ -712,9 +712,10 @@ para uso; a lista abaixo registra o que foi entregue em cada etapa.
 - **Dashboard completo**: movimento mensal (área), carteira por cliente, últimos
   recebimentos, além dos cards e gráficos das etapas anteriores. Inclui gráfico
   **Receitas x Despesas por mês** (dados do módulo Receitas/Despesas) e card de
-  **Saldo de caixa** (receitas menos despesas). Abre por padrão com os dados do
-  **mês atual**; o usuário pode alterar o período pelos filtros (Mês, Ano, Período
-  ou cliente).
+  **Saldo de caixa** (receitas menos despesas). Filtros rápidos de **Mês, Ano e
+  Período** ficam no cabeçalho ao lado do botão Atualizar; filtros detalhados
+  (incluindo cliente) permanecem no painel "Filtros" (recolhido em celulares).
+  Abre por padrão com os dados do **mês atual**.
 - **Dependências**: `reportlab==4.2.5` e `openpyxl==3.1.5` em `requirements.txt`.
 - **Testes**: `tests/test_reports.py` (relatórios, dashboard, WhatsApp, PDF e XLSX) —
   suíte total **101 passed** naquela etapa. Smoke **89/89** e fluxos **33/33**.
