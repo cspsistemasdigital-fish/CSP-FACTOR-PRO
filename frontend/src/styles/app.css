@@ -2063,6 +2063,25 @@ small {
   margin-bottom: 1rem;
 }
 
+.filters-spacer {
+  margin-top: 1.25rem;
+}
+
+.processing-message {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+  background: var(--fp-surface-2);
+  border: 1px solid var(--fp-border);
+  border-radius: var(--fp-radius);
+  color: var(--fp-petroleum-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  animation: pulse-bg 2s ease-in-out infinite;
+}
+
 .stat-grid {
   margin-top: 1rem;
 }

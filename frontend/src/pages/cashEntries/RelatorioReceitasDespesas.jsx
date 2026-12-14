@@ -493,6 +493,14 @@ export default function RelatorioReceitasDespesas() {
           </button>
         </PageHeader>
 
+        {loading && (
+          <div className="processing-message" role="status" aria-live="polite">
+            <i className="bi bi-arrow-repeat spin" /> Processando os dados, aguarde…
+          </div>
+        )}
+
+        <div className="filters-spacer" />
+
         <MobileFilterDisclosure>
           <form className="filter-bar" onSubmit={applyFilters}>
             <div className="preset-row" role="group" aria-label="Períodos rápidos">
